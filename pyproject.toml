@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spotify-to-mp3"
+version = "2.0.0"
+description = "Download Spotify playlists as tagged MP3 files via YouTube Music / yt-dlp, with a local-first web UI."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "spotipy>=2.26.0",
+    "yt-dlp[default]>=2025.11.12",
+    "ytmusicapi>=1.10.0",
+    "python-dotenv>=1.0.1",
+    "mutagen>=1.47.0",
+    "httpx>=0.27.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "python-multipart>=0.0.12",
+    "rich>=13.9.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+
+[project.scripts]
+spotify-to-mp3 = "spotify_to_mp3.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spotify_to_mp3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

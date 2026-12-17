@@ -1,7 +1,26 @@
-# Ignore .env file
+# Environment & secrets
 .env
+.cache*
 
-# Ignore other sensitive files or directories
-/__pycache__/
-.vs
-.cache
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+dist/
+build/
+
+# App runtime data
+downloads/
+*.sqlite3
+*.sqlite3-journal
+
+# Editor & tooling files
+.vs/
+.vscode/
+.idea/
+.DS_Store
+.github/modernize/

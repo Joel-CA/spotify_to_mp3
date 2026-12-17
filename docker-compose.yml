@@ -1,0 +1,11 @@
+services:
+  spotify-to-mp3:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./downloads:/data/downloads
+      - ./data:/data
+    restart: unless-stopped

@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Spotify to MP3 — Local Sync</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f242d;
+      --border: #2a313d;
+      --text: #e9edf5;
+      --muted: #98a2b3;
+      --accent: #1db954;
+      --accent-hover: #1ed760;
+      --danger: #f04438;
+      --warn: #f79009;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin: 4px 0 0; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { border-color: rgba(29, 185, 84, 0.45); color: #7ce8a1; }
+    .badge.warn { border-color: rgba(247, 144, 9, 0.55); color: #fec84b; }
+    .banner {
+      background: rgba(247, 144, 9, 0.1);
+      border: 1px solid rgba(247, 144, 9, 0.45);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+    .banner h3 { margin: 0 0 6px; font-size: 0.98rem; color: #fec84b; }
+    .banner p { margin: 0 0 10px; font-size: 0.88rem; color: var(--text); }
+    .cmd-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .cmd-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #0b0d11;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+    }
+    .cmd-row span { overflow-x: auto; white-space: nowrap; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .tab-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .tab-btn:hover {
+      background: var(--panel-2);
+      color: var(--text);
+    }
+    .tab-btn.active {
+      background: var(--panel-2);
+      color: var(--text);
+      border-color: rgba(29, 185, 84, 0.55);
+      box-shadow: inset 0 0 0 1px rgba(29, 185, 84, 0.2);
+    }
+    .tab-panel.hidden { display: none; }
+    .pill.muted {
+      background: rgba(152, 162, 179, 0.14);
+      color: var(--muted);
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card.highlight { border-color: rgba(29, 185, 84, 0.45); }
+    .card h2 { margin: 0 0 8px; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card p { margin: 0 0 12px; color: var(--muted); font-size: 0.88rem; }
+    .pill {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(29, 185, 84, 0.16);
+      color: #7ce8a1;
+      font-weight: 600;
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    input[type="text"], input[type="password"], input[type="number"], select, input[type="file"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: var(--accent);
+      color: #08120b;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: var(--accent-hover); }
+    button.secondary, .btn.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    button.secondary:hover, .btn.secondary:hover { background: #29303d; }
+    button.small, .btn.small { padding: 5px 10px; font-size: 0.78rem; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .steps {
+      margin: 0 0 14px;
+      padding-left: 18px;
+      color: var(--text);
+      font-size: 0.87rem;
+    }
+    .steps li { margin-bottom: 6px; }
+    .steps a, .inline-link { color: #7ce8a1; text-decoration: underline; }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      background: var(--panel-2);
+      margin-bottom: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(29, 185, 84, 0.08);
+    }
+    .dropzone-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+    .dropzone-sub { font-size: 0.8rem; color: var(--muted); }
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .helper { font-size: 0.78rem; color: var(--muted); margin: -8px 0 12px; }
+    .playlists-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .pl-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pl-title { font-weight: 600; font-size: 0.92rem; }
+    .pl-meta { color: var(--muted); font-size: 0.8rem; }
+    .progress-wrap {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+    .log {
+      max-height: 260px;
+      overflow-y: auto;
+      background: #0b0d11;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+    }
+    .log-row { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .jobs-section { margin-top: 4px; }
+    .jobs-list { display: flex; flex-direction: column; gap: 14px; }
+    .job-card.running { border-color: rgba(29, 185, 84, 0.45); }
+    .job-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .job-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 0;
+      font-size: 1.02rem;
+    }
+    .status-pill {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .status-pill.running {
+      background: rgba(29, 185, 84, 0.16);
+      color: #7ce8a1;
+      border-color: rgba(29, 185, 84, 0.45);
+    }
+    .status-pill.completed {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--info);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .status-pill.cancelled {
+      background: rgba(247, 144, 9, 0.14);
+      color: #fec84b;
+      border-color: rgba(247, 144, 9, 0.45);
+    }
+    .status-pill.failed {
+      background: rgba(240, 68, 56, 0.16);
+      color: #fda29b;
+      border-color: rgba(240, 68, 56, 0.45);
+    }
+    button.danger {
+      background: rgba(240, 68, 56, 0.16);
+      color: #fda29b;
+      border-color: rgba(240, 68, 56, 0.45);
+    }
+    button.danger:hover:not(:disabled) {
+      background: rgba(240, 68, 56, 0.28);
+    }
+    .status-downloaded { color: #7ce8a1; }
+    .status-skipped { color: var(--info); }
+    .status-failed { color: #fda29b; }
+    .hidden { display: none !important; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .toast {
+      font-size: 0.84rem;
+      color: #7ce8a1;
+      margin-left: 8px;
+    }
+    .toast.err { color: #fda29b; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Spotify to MP3</h1>
+        <p class="subtitle">Local playlist downloader — no YouTube API key, no manual config files.</p>
+      </div>
+      <div class="badges">
+        <div class="badges" id="health-badges"></div>
+        <button id="toggle-settings-btn" class="secondary small" type="button">Settings &amp; Credentials</button>
+      </div>
+    </header>
+
+    <!-- Missing system tool helper banner -->
+    <div id="prereq-banner" class="banner hidden">
+      <h3>One-Time System Tool Needed</h3>
+      <p id="prereq-summary"></p>
+      <div id="prereq-cmds" class="cmd-list"></div>
+      <div class="row">
+        <button id="recheck-btn" class="secondary small" type="button">Re-check after installing</button>
+        <span class="helper" style="margin: 0;">After installing on Windows, restart the launcher window so PATH updates take effect.</span>
+      </div>
+    </div>
+
+    <!-- Visual Settings & Credentials Panel -->
+    <div id="settings-panel" class="card hidden" style="margin-bottom: 16px;">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2>Settings &amp; Spotify Credentials</h2>
+        <button id="close-settings-btn" class="secondary small" type="button">Close</button>
+      </div>
+      <p>
+        Everything saved here is written directly to your local <code>.env</code> file and applied immediately—no text editor needed.
+        To get Spotify credentials, open the
+        <a class="inline-link" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Spotify Developer Dashboard ↗</a>,
+        create an app, and add this Redirect URI:
+      </p>
+      <div class="cmd-row" style="margin-bottom: 14px;">
+        <span id="redirect-uri-display">http://127.0.0.1:8000/auth/callback</span>
+        <button id="copy-redirect-btn" class="secondary small" type="button">Copy URI</button>
+      </div>
+
+      <form id="settings-form">
+        <div class="settings-grid">
+          <div>
+            <label for="cfg-client-id">Spotify Client ID (optional)</label>
+            <input id="cfg-client-id" type="text" placeholder="Paste Client ID from Spotify Dashboard" />
+          </div>
+          <div>
+            <label for="cfg-client-secret">Spotify Client Secret (optional)</label>
+            <input id="cfg-client-secret" type="password" placeholder="Paste Client Secret (leave blank to keep saved)" />
+            <div id="secret-hint" class="helper"></div>
+          </div>
+          <div>
+            <label for="cfg-output-dir">Download Folder</label>
+            <input id="cfg-output-dir" type="text" placeholder="downloads" />
+          </div>
+          <div>
+            <label for="cfg-bitrate">MP3 Audio Quality</label>
+            <select id="cfg-bitrate">
+              <option value="128">128 kbps (smaller files)</option>
+              <option value="192">192 kbps (balanced — default)</option>
+              <option value="256">256 kbps (high quality)</option>
+              <option value="320">320 kbps (maximum MP3 quality)</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-workers">Concurrent Downloads</label>
+            <input id="cfg-workers" type="number" min="1" max="6" value="3" />
+          </div>
+          <div>
+            <label for="cfg-cookies">Browser Cookies (optional, for YouTube bot checks)</label>
+            <select id="cfg-cookies">
+              <option value="">None (default)</option>
+              <option value="chrome">Google Chrome</option>
+              <option value="edge">Microsoft Edge</option>
+              <option value="firefox">Mozilla Firefox</option>
+              <option value="brave">Brave</option>
+              <option value="safari">Safari</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 6px;">
+          <button type="submit">Save Settings</button>
+          <span id="settings-toast" class="toast"></span>
+        </div>
+      </form>
+    </div>
+
+    <!-- Mode Tabs (Exportify vs. Spotify API) -->
+    <div class="tabs" role="tablist" aria-label="Playlist source">
+      <button
+        id="tab-exportify"
+        class="tab-btn active"
+        type="button"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-exportify"
+      >
+        Exportify CSV / JSON Import <span class="pill">Easiest · No API Setup</span>
+      </button>
+      <button
+        id="tab-spotify"
+        class="tab-btn"
+        type="button"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-spotify"
+      >
+        Spotify Login &amp; Direct Link <span class="pill muted">Spotify API</span>
+      </button>
+    </div>
+
+    <!-- Tab 1: Exportify CSV / JSON Import -->
+    <div id="panel-exportify" class="tab-panel" role="tabpanel" aria-labelledby="tab-exportify" style="margin-bottom: 16px;">
+      <div class="card highlight">
+        <h2>Exportify CSV / JSON Import <span class="pill">Easiest · No API Setup</span></h2>
+        <p>Works with any free or Premium Spotify account—no Spotify Developer App required.</p>
+        <ol class="steps">
+          <li>
+            Open <a href="https://exportify.net/" target="_blank" rel="noopener noreferrer"><strong>Exportify.net ↗</strong></a>
+            and click <em>Get Started</em> to sign in with Spotify.
+          </li>
+          <li>Click <strong>Export</strong> next to the playlist you want to save a <code>.csv</code> file.</li>
+          <li>Drop that <code>.csv</code> file below (or click to browse) and hit <strong>Import &amp; Download</strong>.</li>
+        </ol>
+        <form id="import-form">
+          <div id="dropzone" class="dropzone">
+            <div id="dropzone-title" class="dropzone-title">Drop your Exportify .csv (or .json) file here</div>
+            <div class="dropzone-sub">or click to choose a file from your computer</div>
+          </div>
+          <input id="import-file" type="file" accept=".csv,.json" class="hidden" />
+          <label for="import-name">Output folder name (optional)</label>
+          <input id="import-name" type="text" placeholder="Defaults to CSV filename" />
+          <div class="row">
+            <button type="submit">Import &amp; Download</button>
+            <a class="btn secondary" href="https://exportify.net/" target="_blank" rel="noopener noreferrer">Open Exportify ↗</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Tab 2: Spotify Account Browser (PKCE Login) & Direct Playlist Link -->
+    <div id="panel-spotify" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-spotify">
+      <!-- 1. Spotify Account Browser (PKCE Login) -->
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="row" style="justify-content: space-between;">
+          <div>
+            <h2>Browse Your Spotify Library (PKCE Login)</h2>
+            <p id="auth-status" style="margin-bottom: 0;">Checking configuration…</p>
+          </div>
+          <div class="row">
+            <a id="login-btn" class="btn hidden" href="/auth/login">Log in with Spotify</a>
+            <button id="configure-spotify-btn" class="secondary hidden" type="button">Configure Spotify Credentials</button>
+            <button id="liked-btn" class="secondary hidden" type="button">Download Liked Songs</button>
+            <button id="logout-btn" class="secondary hidden" type="button">Log out</button>
+          </div>
+        </div>
+        <div id="playlists-grid" class="playlists-grid hidden"></div>
+      </div>
+
+      <!-- 2. Direct Spotify Song or Playlist Link -->
+      <div class="card" style="margin-bottom: 16px;">
+        <h2>Direct Spotify Song or Playlist Link</h2>
+        <p>Paste any Spotify song or playlist URL, URI, or ID (requires Spotify credentials in Settings; log in above for private playlists).</p>
+        <form id="spotify-form">
+          <label for="playlist-ref">Song or Playlist URL / ID</label>
+          <input id="playlist-ref" type="text" placeholder="https://open.spotify.com/track/... or /playlist/..." required />
+          <label for="playlist-name">Output folder name (optional)</label>
+          <input id="playlist-name" type="text" placeholder="Defaults to playlist name (or Singles for songs)" />
+          <div class="row">
+            <button id="spotify-submit-btn" type="submit">Download</button>
+            <button id="open-creds-btn" class="secondary hidden" type="button">Add Spotify Credentials</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Concurrent Job Progress List -->
+    <div id="jobs-section" class="jobs-section hidden">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <h2 style="margin: 0; font-size: 1.1rem;">Downloads</h2>
+        <button id="clear-finished-btn" class="secondary small hidden" type="button">Clear Finished</button>
+      </div>
+      <div id="jobs-list" class="jobs-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const healthBadges = document.getElementById("health-badges");
+    const prereqBanner = document.getElementById("prereq-banner");
+    const prereqSummary = document.getElementById("prereq-summary");
+    const prereqCmds = document.getElementById("prereq-cmds");
+    const settingsPanel = document.getElementById("settings-panel");
+    const settingsToast = document.getElementById("settings-toast");
+    const authStatus = document.getElementById("auth-status");
+    const loginBtn = document.getElementById("login-btn");
+    const configureSpotifyBtn = document.getElementById("configure-spotify-btn");
+    const openCredsBtn = document.getElementById("open-creds-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+    const likedBtn = document.getElementById("liked-btn");
+    const playlistsGrid = document.getElementById("playlists-grid");
+    const jobsSection = document.getElementById("jobs-section");
+    const jobsList = document.getElementById("jobs-list");
+    const clearFinishedBtn = document.getElementById("clear-finished-btn");
+
+    const dropzone = document.getElementById("dropzone");
+    const dropzoneTitle = document.getElementById("dropzone-title");
+    const importFileInput = document.getElementById("import-file");
+    const tabExportify = document.getElementById("tab-exportify");
+    const tabSpotify = document.getElementById("tab-spotify");
+    const panelExportify = document.getElementById("panel-exportify");
+    const panelSpotify = document.getElementById("panel-spotify");
+
+    const jobControllers = new Map();
+
+    function setActiveTab(tabName, persist = true) {
+      const isSpotify = tabName === "spotify";
+      tabExportify.classList.toggle("active", !isSpotify);
+      tabExportify.setAttribute("aria-selected", String(!isSpotify));
+      panelExportify.classList.toggle("hidden", isSpotify);
+
+      tabSpotify.classList.toggle("active", isSpotify);
+      tabSpotify.setAttribute("aria-selected", String(isSpotify));
+      panelSpotify.classList.toggle("hidden", !isSpotify);
+
+      if (persist) {
+        try {
+          sessionStorage.setItem("activeSourceTab", tabName);
+        } catch (_) {}
+      }
+    }
+
+    tabExportify.addEventListener("click", () => setActiveTab("exportify", true));
+    tabSpotify.addEventListener("click", () => setActiveTab("spotify", true));
+
+    function addBadge(label, ok) {
+      const span = document.createElement("span");
+      span.className = "badge " + (ok ? "ok" : "warn");
+      span.textContent = label;
+      healthBadges.appendChild(span);
+    }
+
+    function addCommandRow(container, label, cmd) {
+      const row = document.createElement("div");
+      row.className = "cmd-row";
+      const span = document.createElement("span");
+      span.textContent = `${label}: ${cmd}`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "secondary small";
+      btn.textContent = "Copy";
+      btn.addEventListener("click", async () => {
+        await navigator.clipboard.writeText(cmd);
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+      });
+      row.appendChild(span);
+      row.appendChild(btn);
+      container.appendChild(row);
+    }
+
+    function renderPrereqBanner(deps) {
+      const missing = [];
+      prereqCmds.innerHTML = "";
+      if (!deps.ffmpeg) {
+        missing.push("FFmpeg (converts audio to MP3)");
+        addCommandRow(prereqCmds, "Windows (PowerShell)", "winget install --id Gyan.FFmpeg -e");
+        addCommandRow(prereqCmds, "macOS (Homebrew)", "brew install ffmpeg");
+        addCommandRow(prereqCmds, "Ubuntu / Debian", "sudo apt install -y ffmpeg");
+      }
+      if (!deps.js_runtime) {
+        missing.push("Deno or Node.js (required by yt-dlp for YouTube)");
+        addCommandRow(prereqCmds, "Windows (PowerShell)", "winget install --id DenoLand.Deno -e");
+        addCommandRow(prereqCmds, "macOS (Homebrew)", "brew install deno");
+      }
+
+      if (missing.length > 0) {
+        prereqSummary.textContent = "Missing: " + missing.join(" and ") + ". Run the command for your OS below:";
+        prereqBanner.classList.remove("hidden");
+      } else {
+        prereqBanner.classList.add("hidden");
+      }
+    }
+
+    function populateSettingsForm(cfg) {
+      document.getElementById("cfg-client-id").value = cfg.spotify_client_id || "";
+      document.getElementById("cfg-client-secret").value = "";
+      document.getElementById("secret-hint").textContent = cfg.has_spotify_client_secret
+        ? "A Client Secret is already saved in .env. Leave blank to keep it."
+        : "Not set yet. Required for Spotify login and playlist links.";
+      document.getElementById("cfg-output-dir").value = cfg.output_dir || "downloads";
+      document.getElementById("cfg-bitrate").value = cfg.audio_bitrate || "192";
+      document.getElementById("cfg-workers").value = cfg.max_workers || 3;
+      document.getElementById("cfg-cookies").value = cfg.cookies_from_browser || "";
+      document.getElementById("redirect-uri-display").textContent = cfg.redirect_uri;
+    }
+
+    async function loadConfig() {
+      const res = await fetch("/api/config");
+      const cfg = await res.json();
+
+      healthBadges.innerHTML = "";
+      addBadge(cfg.dependencies.ffmpeg ? "FFmpeg: OK" : "FFmpeg: Missing", !!cfg.dependencies.ffmpeg);
+      addBadge(cfg.dependencies.js_runtime ? "JS Runtime: OK" : "JS Runtime: Missing", !!cfg.dependencies.js_runtime);
+      addBadge(cfg.audio_bitrate + " kbps", true);
+
+      renderPrereqBanner(cfg.dependencies);
+      populateSettingsForm(cfg);
+
+      loginBtn.classList.add("hidden");
+      configureSpotifyBtn.classList.add("hidden");
+      openCredsBtn.classList.add("hidden");
+      logoutBtn.classList.add("hidden");
+      likedBtn.classList.add("hidden");
+
+      if (!cfg.spotify_configured) {
+        authStatus.textContent = "Optional: Add Spotify Developer credentials in Settings to browse playlists directly—or switch to the Exportify CSV / JSON Import tab for zero setup.";
+        configureSpotifyBtn.classList.remove("hidden");
+        openCredsBtn.classList.remove("hidden");
+      } else if (cfg.authenticated) {
+        authStatus.textContent = "Signed in with Spotify. Click any playlist below to sync, or paste a playlist link.";
+        logoutBtn.classList.remove("hidden");
+        likedBtn.classList.remove("hidden");
+        await loadPlaylists();
+      } else {
+        authStatus.textContent = "Spotify credentials saved! Log in to browse your private & public playlists.";
+        loginBtn.classList.remove("hidden");
+      }
+
+      let savedTab = null;
+      try {
+        savedTab = sessionStorage.getItem("activeSourceTab");
+      } catch (_) {}
+      if (savedTab === "spotify" || savedTab === "exportify") {
+        setActiveTab(savedTab, false);
+      } else if (cfg.authenticated) {
+        setActiveTab("spotify", false);
+      } else {
+        setActiveTab("exportify", false);
+      }
+    }
+
+    function openSettings() {
+      settingsPanel.classList.remove("hidden");
+      settingsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    document.getElementById("toggle-settings-btn").addEventListener("click", () => {
+      settingsPanel.classList.toggle("hidden");
+    });
+    document.getElementById("close-settings-btn").addEventListener("click", () => {
+      settingsPanel.classList.add("hidden");
+    });
+    configureSpotifyBtn.addEventListener("click", openSettings);
+    openCredsBtn.addEventListener("click", openSettings);
+    document.getElementById("recheck-btn").addEventListener("click", loadConfig);
+
+    document.getElementById("copy-redirect-btn").addEventListener("click", async (e) => {
+      const text = document.getElementById("redirect-uri-display").textContent;
+      await navigator.clipboard.writeText(text);
+      e.target.textContent = "Copied!";
+      setTimeout(() => { e.target.textContent = "Copy URI"; }, 1500);
+    });
+
+    document.getElementById("settings-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      settingsToast.textContent = "Saving…";
+      settingsToast.classList.remove("err");
+      const payload = {
+        spotify_client_id: document.getElementById("cfg-client-id").value,
+        spotify_client_secret: document.getElementById("cfg-client-secret").value,
+        output_dir: document.getElementById("cfg-output-dir").value,
+        audio_bitrate: document.getElementById("cfg-bitrate").value,
+        max_workers: parseInt(document.getElementById("cfg-workers").value, 10) || 3,
+        cookies_from_browser: document.getElementById("cfg-cookies").value,
+      };
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        settingsToast.textContent = data.detail || "Could not save settings.";
+        settingsToast.classList.add("err");
+        return;
+      }
+      settingsToast.textContent = "Saved to .env and applied!";
+      await loadConfig();
+      setTimeout(() => { settingsToast.textContent = ""; }, 3000);
+    });
+
+    // Drag-and-drop CSV/JSON handler
+    dropzone.addEventListener("click", () => importFileInput.click());
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        importFileInput.files = e.dataTransfer.files;
+        dropzoneTitle.textContent = "Selected: " + e.dataTransfer.files[0].name;
+      }
+    });
+    importFileInput.addEventListener("change", () => {
+      if (importFileInput.files.length) {
+        dropzoneTitle.textContent = "Selected: " + importFileInput.files[0].name;
+      }
+    });
+
+    async function loadPlaylists() {
+      const res = await fetch("/api/playlists");
+      if (!res.ok) return;
+      const data = await res.json();
+      playlistsGrid.innerHTML = "";
+      playlistsGrid.classList.remove("hidden");
+      for (const pl of data.playlists) {
+        const div = document.createElement("div");
+        div.className = "pl-item";
+        div.innerHTML = `
+          <div>
+            <div class="pl-title"></div>
+            <div class="pl-meta"></div>
+          </div>
+          <button type="button">Download</button>
+        `;
+        div.querySelector(".pl-title").textContent = pl.name;
+        div.querySelector(".pl-meta").textContent = `${pl.track_count} tracks${pl.owner ? " · " + pl.owner : ""}`;
+        const btn = div.querySelector("button");
+        btn.dataset.playlistId = pl.id;
+        btn.addEventListener("click", () => startSpotifyJob(pl.id, pl.name));
+        playlistsGrid.appendChild(div);
+      }
+      syncPlaylistButtons();
+    }
+
+    function syncPlaylistButtons() {
+      const runningRefs = new Set();
+      for (const ctrl of jobControllers.values()) {
+        if (ctrl.status === "running" && ctrl.playlistRef) {
+          runningRefs.add(ctrl.playlistRef);
+        }
+      }
+      if (runningRefs.has("liked")) {
+        likedBtn.disabled = true;
+        likedBtn.textContent = "Downloading Liked Songs…";
+      } else {
+        likedBtn.disabled = false;
+        likedBtn.textContent = "Download Liked Songs";
+      }
+      for (const btn of playlistsGrid.querySelectorAll("button[data-playlist-id]")) {
+        const isRunning = runningRefs.has(btn.dataset.playlistId);
+        btn.disabled = isRunning;
+        btn.textContent = isRunning ? "Downloading…" : "Download";
+      }
+    }
+
+    function updateJobsChrome() {
+      const hasAny = jobControllers.size > 0;
+      jobsSection.classList.toggle("hidden", !hasAny);
+      let hasFinished = false;
+      for (const ctrl of jobControllers.values()) {
+        if (ctrl.status !== "running") {
+          hasFinished = true;
+          break;
+        }
+      }
+      clearFinishedBtn.classList.toggle("hidden", !hasFinished);
+      syncPlaylistButtons();
+    }
+
+    function appendLogRow(logEl, text, cssClass = "") {
+      const row = document.createElement("div");
+      row.className = "log-row " + cssClass;
+      row.textContent = text;
+      logEl.appendChild(row);
+      if (!logEl.classList.contains("hidden")) {
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+    }
+
+    function setCardStatus(ctrl, status) {
+      ctrl.status = status;
+      ctrl.cardEl.classList.toggle("running", status === "running");
+      const labels = {
+        running: "Running",
+        completed: "Completed",
+        cancelled: "Cancelled",
+        failed: "Failed",
+      };
+      ctrl.statusPill.className = "status-pill " + status;
+      ctrl.statusPill.textContent = labels[status] || status;
+      ctrl.cancelBtn.classList.toggle("hidden", status !== "running");
+      ctrl.dismissBtn.classList.toggle("hidden", status === "running");
+    }
+
+    function trackJob(job, { prepend = true, collapseIfDone = false } = {}) {
+      const jobId = job.job_id;
+      if (jobControllers.has(jobId)) return;
+
+      const cardEl = document.createElement("div");
+      cardEl.className = "card job-card";
+      cardEl.dataset.jobId = jobId;
+      cardEl.innerHTML = `
+        <div class="job-card-header">
+          <h3 class="job-card-title">
+            <span class="job-title-text"></span>
+            <span class="status-pill"></span>
+          </h3>
+          <div class="row">
+            <button type="button" class="small open-folder-btn hidden">Open Downloads Folder</button>
+            <a class="btn small secondary zip-btn hidden" href="#">Download as ZIP</a>
+            <button type="button" class="secondary small toggle-log-btn">Hide Log</button>
+            <button type="button" class="danger small cancel-btn">Cancel</button>
+            <button type="button" class="secondary small dismiss-btn hidden">Dismiss</button>
+          </div>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar"></div></div>
+        <p class="job-stats" style="margin-bottom: 10px;"></p>
+        <div class="log"></div>
+      `;
+
+      const titleEl = cardEl.querySelector(".job-title-text");
+      const statusPill = cardEl.querySelector(".status-pill");
+      const openFolderBtn = cardEl.querySelector(".open-folder-btn");
+      const zipBtn = cardEl.querySelector(".zip-btn");
+      const toggleLogBtn = cardEl.querySelector(".toggle-log-btn");
+      const cancelBtn = cardEl.querySelector(".cancel-btn");
+      const dismissBtn = cardEl.querySelector(".dismiss-btn");
+      const progressBar = cardEl.querySelector(".progress-bar");
+      const jobStats = cardEl.querySelector(".job-stats");
+      const jobLog = cardEl.querySelector(".log");
+
+      titleEl.textContent = job.playlist_name;
+      jobStats.textContent = `0 / ${job.total} tracks processed`;
+
+      const startCollapsed = collapseIfDone && job.status !== "running";
+      if (startCollapsed) {
+        jobLog.classList.add("hidden");
+        toggleLogBtn.textContent = "Show Log";
+      }
+
+      const ctrl = {
+        jobId,
+        playlistRef: job.playlist_ref || null,
+        status: job.status || "running",
+        cardEl,
+        statusPill,
+        openFolderBtn,
+        zipBtn,
+        cancelBtn,
+        dismissBtn,
+        progressBar,
+        jobStats,
+        jobLog,
+        eventSource: null,
+      };
+      setCardStatus(ctrl, ctrl.status);
+
+      openFolderBtn.addEventListener("click", async () => {
+        const res = await fetch(`/api/jobs/${jobId}/open-folder`, { method: "POST" });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || "Could not open downloads folder.");
+        }
+      });
+
+      toggleLogBtn.addEventListener("click", () => {
+        const nowHidden = jobLog.classList.toggle("hidden");
+        toggleLogBtn.textContent = nowHidden ? "Show Log" : "Hide Log";
+        if (!nowHidden) {
+          jobLog.scrollTop = jobLog.scrollHeight;
+        }
+      });
+
+      cancelBtn.addEventListener("click", async () => {
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = "Cancelling…";
+        await fetch(`/api/jobs/${jobId}/cancel`, { method: "POST" });
+      });
+
+      dismissBtn.addEventListener("click", async () => {
+        const res = await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
+        if (!res.ok) return;
+        if (ctrl.eventSource) ctrl.eventSource.close();
+        cardEl.remove();
+        jobControllers.delete(jobId);
+        updateJobsChrome();
+      });
+
+      if (prepend) {
+        jobsList.prepend(cardEl);
+      } else {
+        jobsList.appendChild(cardEl);
+      }
+      jobControllers.set(jobId, ctrl);
+      updateJobsChrome();
+
+      let completed = 0;
+      const es = new EventSource(`/api/jobs/${jobId}/events`);
+      ctrl.eventSource = es;
+      es.onmessage = (e) => {
+        const ev = JSON.parse(e.data);
+        if (ev.type === "track_done") {
+          completed += 1;
+          const pct = ev.total ? Math.round((completed / ev.total) * 100) : 100;
+          progressBar.style.width = `${pct}%`;
+          jobStats.textContent = `${completed} / ${ev.total} tracks processed`;
+
+          let label = ev.status.toUpperCase();
+          let detail = "";
+          if (ev.status === "skipped") {
+            label = ev.skip_reason === "duplicate"
+              ? "SKIPPED - DUPLICATE"
+              : "SKIPPED - ALREADY EXISTS";
+            detail = ev.reason ? ` (${ev.reason})` : " (already downloaded)";
+          } else if (ev.status === "failed") {
+            const msg = ev.reason || ev.error;
+            detail = msg ? ` — ${msg}` : "";
+          }
+          appendLogRow(jobLog, `[${label}] ${ev.artist} - ${ev.title}${detail}`, `status-${ev.status}`);
+        } else if (ev.type === "job_finished") {
+          progressBar.style.width = "100%";
+          let skipDetail = "";
+          if (ev.skipped > 0) {
+            const parts = [];
+            if (ev.skipped_duplicates) parts.push(`${ev.skipped_duplicates} duplicate`);
+            if (ev.skipped_existing) parts.push(`${ev.skipped_existing} already in folder`);
+            skipDetail = parts.length ? ` (${parts.join(", ")})` : " (already downloaded)";
+          }
+          if (ev.cancelled) {
+            setCardStatus(ctrl, "cancelled");
+            jobStats.textContent = `Cancelled: ${ev.downloaded} downloaded, ${ev.skipped} skipped${skipDetail}, ${ev.failed} stopped.`;
+          } else {
+            setCardStatus(ctrl, "completed");
+            jobStats.textContent = `Done: ${ev.downloaded} downloaded, ${ev.skipped} skipped${skipDetail}, ${ev.failed} failed.`;
+          }
+          if (ev.downloaded > 0 || ev.skipped > 0) {
+            openFolderBtn.classList.remove("hidden");
+            zipBtn.href = `/api/jobs/${jobId}/zip`;
+            zipBtn.classList.remove("hidden");
+          }
+          es.close();
+          updateJobsChrome();
+        } else if (ev.type === "job_error") {
+          setCardStatus(ctrl, "failed");
+          jobStats.textContent = `Failed: ${ev.error}`;
+          appendLogRow(jobLog, `ERROR: ${ev.error}`, "status-failed");
+          es.close();
+          updateJobsChrome();
+        }
+      };
+    }
+
+    clearFinishedBtn.addEventListener("click", async () => {
+      const res = await fetch("/api/jobs/clear-finished", { method: "POST" });
+      if (!res.ok) return;
+      for (const [jid, ctrl] of Array.from(jobControllers.entries())) {
+        if (ctrl.status !== "running") {
+          if (ctrl.eventSource) ctrl.eventSource.close();
+          ctrl.cardEl.remove();
+          jobControllers.delete(jid);
+        }
+      }
+      updateJobsChrome();
+    });
+
+    async function loadJobs() {
+      const res = await fetch("/api/jobs");
+      if (!res.ok) return;
+      const data = await res.json();
+      for (const job of data.jobs) {
+        trackJob(job, { prepend: false, collapseIfDone: true });
+      }
+    }
+
+    async function startSpotifyJob(playlistRef, playlistName = null) {
+      const res = await fetch("/api/jobs/spotify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playlist_ref: playlistRef, playlist_name: playlistName || null })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Failed to start job.");
+        return;
+      }
+      trackJob(data, { prepend: true });
+    }
+
+    document.getElementById("spotify-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ref = document.getElementById("playlist-ref").value.trim();
+      const name = document.getElementById("playlist-name").value.trim();
+      await startSpotifyJob(ref, name || null);
+    });
+
+    document.getElementById("import-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!importFileInput.files.length) {
+        alert("Please drop or choose a .csv or .json file first.");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", importFileInput.files[0]);
+      const name = document.getElementById("import-name").value.trim();
+      if (name) fd.append("playlist_name", name);
+      const res = await fetch("/api/jobs/import", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Failed to import file.");
+        return;
+      }
+      trackJob(data, { prepend: true });
+    });
+
+    likedBtn.addEventListener("click", () => startSpotifyJob("liked", "Liked Songs"));
+    logoutBtn.addEventListener("click", async () => {
+      await fetch("/auth/logout", { method: "POST" });
+      window.location.reload();
+    });
+
+    loadConfig().then(loadJobs);
+  </script>
+</body>
+</html>

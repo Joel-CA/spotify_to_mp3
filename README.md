@@ -1,46 +1,125 @@
-# Spotify to MP3
-Legally download your favorite Spotify playlists in mp3 format (via YouTube) for free!
+# Spotify to MP3 (v2.0)
 
-This project goes out to my Vivo Music 3 Garmin watch ✊. I didn't want to pay for Spotify Premium to listen to music on it so I built this tool out of spite last night-- now I can upload my playlists to my watch at the low low cost of nothing :D.
+Download your Spotify playlists as ID3-tagged MP3 files (with album artwork) via YouTube Music / `yt-dlp` — with **no YouTube API key**, **no 100-song daily quota**, **one-command launch**, and **visual setup inside the browser**.
 
-## How To
-### Pre-requisites:
-- Download and install [FFmpeg](https://ffmpeg.org/download.html). The yt-dlp library uses FFmpeg to convert YouTube audio to MP3. This [guide](https://www.hostinger.com/tutorials/how-to-install-ffmpeg) got me through it-- within the guide Ctr/Cmd+f to find your operating system!
+---
 
-- Get a **Google API key** from https://console.cloud.google.com/apis/library ![[Guide](https://elfsight.com/blog/how-to-get-youtube-api-key-tutorial/)](images/youtube-api-infographic.webp)
+## Quick Start (Recommended — Minimal Terminal Use)
 
-- Get a **Client ID** and a **Client secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) by making an "App". Here's a [how-to resource](https://developer.spotify.com/documentation/web-api/concepts/apps).
+### Step 1: Install the one-time system prerequisites
 
-### Setting up spotify_to_mp3:
-- After you've downloaded this repository, open a command line within `/spotify_to_mp3` and **run the following command** to download all necessary Python dependencies:
+Before launching the app for the first time, install **Python 3.11+**, **FFmpeg** (for MP3 conversion), and **Deno** or **Node.js 20+** (required by `yt-dlp` for YouTube). You only need to do this once per computer—skip any tool you already have installed.
+
+**Windows (PowerShell):**
+```powershell
+winget install --id Python.Python.3.12 -e
+winget install --id Gyan.FFmpeg -e
+winget install --id DenoLand.Deno -e
 ```
-python3 -m pip install -r requirements.txt
+*(Already have Node.js 20+ installed? You can skip `DenoLand.Deno`. After installing on Windows, close and re-open PowerShell so `PATH` refreshes.)*
+
+**macOS (Terminal with Homebrew):**
+```bash
+brew install python@3.12 ffmpeg deno
 ```
-If pip is not recognized as a command, you might need to (re)install [Python](https://www.python.org/).
 
-- Next, follow the instructions in the `/spotify_to_mp3/env.txt` file, copying over your Google API, Client ID, and Client secret keys from before to their appropriate places. Make sure to save this file, then rename it from 'env.txt` to '.env' when you are done.
-
-### Use spotify_to_mp3:
-In a command line, again within `/spotify_to_mp3`, **run**:
+**Ubuntu / Debian Linux:**
+```bash
+sudo apt update && sudo apt install -y python3 python3-venv python3-pip ffmpeg
+curl -fsSL https://deno.land/install.sh | sh
 ```
-python3 main.py [replace with Spotify playlist ID (without the brackets)]
+
+### Step 2: Set up & launch the app
+
+After completing Step 1, open a terminal inside the project folder and run **`start.py`**:
+
+- **Windows (PowerShell):**
+  ```powershell
+  py start.py
+  ```
+- **macOS / Linux:**
+  ```bash
+  python3 start.py
+  ```
+
+On the first run, `start.py` creates `.venv` and installs the app's Python packages; on future runs, skip Step 1 and just run Step 2 to launch **`http://127.0.0.1:8000`** in your browser.
+
+> **Which launcher should I use (`start.py` vs. `start.bat` vs. `start.sh`)?**
+> All three scripts do the **exact same thing**—**pick only one**, do not run more than one:
+> - **`start.py` (Recommended):** Works on every OS. Avoids Windows 11 Smart App Control blocking downloaded `.bat` files and works on macOS/Linux without `chmod +x`.
+> - **`start.bat` (Optional Windows shortcut):** Same setup/launcher if you prefer double-clicking on Windows. *(If Windows 11 blocks it after extracting a downloaded `.zip`, use `py start.py` instead, or right-click the `.zip` → **Properties** → check **Unblock** → **Apply** before extracting.)*
+> - **`start.sh` (Optional macOS / Linux shortcut):** Same setup/launcher if you prefer a Bash script (`bash start.sh`, or `chmod +x start.sh && ./start.sh`) over `python3 start.py`.
+
+### Step 3: Download playlists visually in your browser
+
+You have two options right inside the web app—**no manual `.env` file editing required**:
+
+1. **Easiest (Free or Premium Spotify — Zero API Setup):**
+   - Click **[Open Exportify](https://exportify.net/)** inside the web app, sign in with Spotify, and click **Export** next to any playlist to save a `.csv` file.
+   - Drag and drop that `.csv` file into the web app and click **Import & Download**.
+2. **Direct Spotify Login / Playlist Links (Requires Spotify Premium for Developer App):**
+   - Click **Settings & Credentials** in the top-right of the web app.
+   - Paste your **Spotify Client ID** and **Client Secret** from the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) (set Redirect URI to `http://127.0.0.1:8000/auth/callback` using the in-app copy button) and click **Save Settings**.
+   - Click **Log in with Spotify** to browse your public/private playlists and Liked Songs.
+
+---
+
+## What Changed in v2.0
+- **Quota-free YouTube lookup**: Replaced the YouTube Data API v3 (`search.list`, 100 units/song) with `ytmusicapi` + `yt-dlp` `ytsearch` fallback, duration-aware track scoring, and a local SQLite match cache.
+- **Garmin/MP3-player ready**: Outputs sanitized `Artist - Title.mp3` filenames with embedded ID3v2.3 tags (title, artist, album, track number, year, and cover art) and skips already-downloaded files on re-runs.
+- **2026 Spotify & `yt-dlp` compliance**: Upgraded to `spotipy>=2.26.0`, Authorization Code + PKCE OAuth (`http://127.0.0.1:8000/auth/callback`), `GET /me/playlists`, and `yt-dlp[default]` with Deno/Node JS runtime support.
+- **Visual browser setup**: Configure Spotify credentials, download folder, MP3 bitrate, and browser cookies directly in the web UI (saved automatically to `.env`), download individual Spotify songs or multiple playlists concurrently, and open your downloads folder or export as a ZIP.
+- **Looking for the original v1 codebase?** It is preserved on the [`v1` branch](https://github.com/Joel-CA/spotify_to_mp3/tree/v1) and [`v1.0.0` tag](https://github.com/Joel-CA/spotify_to_mp3/releases/tag/v1.0.0).
+
+---
+
+## Optional: Manual CLI & Docker Usage
+
+### Manual Virtual Environment Setup
+Run from inside the folder containing `pyproject.toml`:
+
+```powershell
+# Windows PowerShell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+spotify-to-mp3 serve
 ```
-or, alternatively, you could run it with one or both of the **optional arguments**:
+
+```bash
+# macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+spotify-to-mp3 serve
 ```
-python3 main.py [replace with Spotify playlist ID (without the brackets)] --playlist_name [replace with whatever you want to call your output directory (without the brackets)] --max_results [replace with a whole number e.g. 5]
+
+### CLI Commands
+```bash
+# Download from Exportify CSV or JSON (no Spotify API needed)
+spotify-to-mp3 import my_playlist.csv --output downloads
+
+# Download from a Spotify song or playlist URL, URI, or ID
+spotify-to-mp3 download "https://open.spotify.com/playlist/3HvgaZeBWbr7UjFeicPFRI"
+spotify-to-mp3 download "https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b"
+
+# Legacy syntax also still works
+python main.py 3HvgaZeBWbr7UjFeicPFRI --playlist_name "Garmin Running" --max_results 3
 ```
-*max_results* tells the program, on a per-song basis, how many of the different YouTube video audio tracks to try downloading before giving up. This is necessary because, in my experience, the yt-dlp API is occasionally unable to download the audio from some videos, thus, increasing this number betters the odds of all songs being downloaded successfully. However, the farther down the list of links the program tries, the less relevant results become, the longer the program will take to run, and (I presume) the more YouTube API units you will use. This value is set to 3 by default; feel free to leave it as such, it has worked perfectly well for me.
 
-### [Finding your Spotify playlist ID](https://clients.caster.fm/knowledgebase/110/How-to-find-Spotify-playlist-ID.html#:~:text=To%20find%20the%20Spotify%20playlist,Link%22%20under%20the%20Share%20menu.&text=The%20playlist%20id%20is%20the,after%20playlist%2F%20as%20marked%20above.): 
-![[Guide](https://clients.caster.fm/knowledgebase/110/How-to-find-Spotify-playlist-ID.html#:~:text=To%20find%20the%20Spotify%20playlist,Link%22%20under%20the%20Share%20menu.&text=The%20playlist%20id%20is%20the,after%20playlist%2F%20as%20marked%20above.)](images/playlist-id-image.JPG)
+### Self-Hosted via Docker Compose
+Bundles Python 3.11, FFmpeg, and Deno with zero local tool installs:
+```bash
+docker compose up --build
+```
+Then open `http://127.0.0.1:8000`. Downloaded MP3s are saved to `./downloads`.
 
-## Notes
-### Known limitations
-- Because of Google API requests' daily rate limits, you're only able to do playlists with ~100 songs (I'm guestimating) at a time before you run out of units for the day. One workaround is splitting up your playlists and either waiting a day between downloading or using additional Google API key(s) (made on alternate Google accounts) per playlist section.
+## Note on Public Hosting
+This project targets **local / self-hosted deployment** rather than a public multi-user web service:
+- Spotify's 2026 Development Mode caps apps at 5 test users, Extended Quota Mode is limited to registered businesses, and Spotify's Developer Terms prohibit audio-ripping services.
+- Cloud/datacenter IPs are heavily rate-limited by YouTube's bot defenses.
 
-### Potential Future Updates
-- Figuring out how to work around YouTube API limits more efficiently so that converting multiple and larger playlists at a time is possible
-- Building a front-end, implementing the Spotify API such that users can log in with their Spotify accounts and simply click on the playlist they want to download as MP3
-- If the previous bullet is accomplished, I'd like to set up a server to host this service and increase its accessibility!
-
-I probably won't get around to these all that soon (but I'm totally open to collaboration 👀!) 
+## Tests
+```bash
+python -m unittest discover -s tests -v
+```

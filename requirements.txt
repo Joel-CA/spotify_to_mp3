@@ -1,5 +1,0 @@
-argparse
-spotipy==2.24.0
-yt_dlp
-google-api-python-client
-dotenv

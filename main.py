@@ -1,27 +1,29 @@
-# main.py
-import argparse
-from youtube_dlp_download import download_youtube_to_mp3
-from youtube_API import get_youtube_urls
-from spotify_API import get_playlist_tracks
+"""Backward-compatible root entrypoint.
 
-def main(playlist_id, playlist_name, max_results):
-    song_querys = get_playlist_tracks(playlist_id)
-    videos_urls = []
-    for song_query in song_querys:
-        videos_urls.append(get_youtube_urls(song_query, max_results))
+Preserves `python3 main.py <playlist_id> [--playlist_name ...] [--max_results ...]`
+while delegating to the modernized `spotify_to_mp3` package.
+"""
 
-    for video_urls in videos_urls:
-        download_youtube_to_mp3(video_urls, playlist_name)
+from __future__ import annotations
 
-    print("All songs successfully downloaded!")
+import sys
+from pathlib import Path
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Process playlist ID and (optionally) desired playlist name')
+# Allow running directly from a cloned repo without `pip install -e .`
+_SRC_DIR = Path(__file__).resolve().parent / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
 
-    parser.add_argument('playlist_id', type=str, help="A valid playlist id")
-    parser.add_argument('--playlist_name', default='playlist', help='Directory to save the downloaded MP3 files (default: playlist)')
-    #increase max_results if it keeps failing to download (although even 1 result has been fine for me)
-    parser.add_argument('--max_results', default=3, help='Number of youtube links to try per song')
-    args = parser.parse_args()
+from spotify_to_mp3.cli import main as cli_main  # noqa: E402
 
-    main(args.playlist_id, args.playlist_name, args.max_results)
+
+def main(argv: list[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    known_subcommands = {"download", "import", "serve", "-h", "--help"}
+    if args and args[0] not in known_subcommands:
+        args = ["download", *args]
+    return cli_main(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
