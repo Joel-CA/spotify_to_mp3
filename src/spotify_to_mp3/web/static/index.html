@@ -1,320 +1,1099 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Spotify to MP3 — Local Sync</title>
+  <title>Spotify to MP3 — Archival Pressing &amp; Local Sync</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("editorialTheme") === "light") {
+          document.documentElement.classList.remove("dark");
+        }
+      } catch (_) {}
+    })();
+  </script>
   <style>
     :root {
-      --bg: #0f1115;
-      --panel: #171a21;
-      --panel-2: #1f242d;
-      --border: #2a313d;
-      --text: #e9edf5;
-      --muted: #98a2b3;
-      --accent: #1db954;
-      --accent-hover: #1ed760;
-      --danger: #f04438;
-      --warn: #f79009;
-      --info: #38bdf8;
+      /* Editorial Index — Light Mode (Default: Warm Paper) */
+      --background: 60 5% 92%;
+      --background-secondary: 60 4% 96%;
+      --foreground: 40 5% 12%;
+
+      --text-primary: 40 5% 12%;
+      --text-secondary: 40 4% 35%;
+      --text-muted: 40 3% 50%;
+
+      --card: 60 5% 95%;
+      --card-foreground: 40 5% 12%;
+
+      --primary: 75 15% 40%;
+      --primary-foreground: 60 5% 95%;
+
+      --secondary: 30 8% 45%;
+      --secondary-foreground: 60 5% 95%;
+
+      --muted: 50 5% 88%;
+      --muted-foreground: 40 4% 45%;
+
+      --destructive: 0 45% 40%;
+      --destructive-foreground: 60 5% 95%;
+
+      --warn: 34 52% 40%;
+      --warn-bg: 36 45% 90%;
+      --info: 205 24% 38%;
+
+      --border: 40 5% 80%;
+      --border-subtle: 40 4% 85%;
+      --input: 40 5% 80%;
+      --radius: 2px;
+
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      --display: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --sans: "Inter", system-ui, -apple-system, sans-serif;
+      --editorial-serif: "Libre Baskerville", Georgia, serif;
     }
-    * { box-sizing: border-box; }
+
+    html.dark {
+      /* Editorial Index — Dark Mode (Warm Charcoal) */
+      --background: 30 8% 8%;
+      --background-secondary: 30 6% 12%;
+      --foreground: 45 10% 85%;
+
+      --text-primary: 45 10% 85%;
+      --text-secondary: 40 6% 62%;
+      --text-muted: 40 4% 48%;
+
+      --card: 30 6% 12%;
+      --card-foreground: 45 10% 85%;
+
+      --primary: 75 18% 46%;
+      --primary-foreground: 30 8% 8%;
+
+      --secondary: 30 8% 55%;
+      --secondary-foreground: 30 8% 8%;
+
+      --muted: 30 5% 18%;
+      --muted-foreground: 40 4% 52%;
+
+      --destructive: 0 48% 56%;
+      --destructive-foreground: 30 8% 8%;
+
+      --warn: 38 68% 58%;
+      --warn-bg: 34 25% 15%;
+      --info: 200 42% 62%;
+
+      --border: 30 5% 22%;
+      --border-subtle: 30 4% 18%;
+      --input: 30 5% 22%;
+    }
+
+    * {
+      box-sizing: border-box;
+      border-color: hsl(var(--border));
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      position: relative;
     }
-    .container {
-      max-width: 980px;
+
+    /* Subtle archival paper grain overlay */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      opacity: 0.028;
+      pointer-events: none;
+      mix-blend-mode: multiply;
+      z-index: 999;
+    }
+    html.dark body::after {
+      mix-blend-mode: overlay;
+      opacity: 0.035;
+    }
+
+    ::selection {
+      background: hsl(var(--primary) / 0.22);
+      color: hsl(var(--text-primary));
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: hsl(var(--background)); }
+    ::-webkit-scrollbar-thumb { background: hsl(var(--border)); }
+    ::-webkit-scrollbar-thumb:hover { background: hsl(var(--text-muted)); }
+
+    /* Typography helpers */
+    h1, h2, h3 {
+      font-family: var(--display);
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin: 0;
+      color: hsl(var(--text-primary));
+    }
+
+    .font-label {
+      font-family: var(--sans);
+      font-weight: 500;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: hsl(var(--text-muted));
+    }
+
+    .font-caption {
+      font-family: var(--sans);
+      font-weight: 400;
+      font-size: 12px;
+      letter-spacing: 0;
+      color: hsl(var(--text-secondary));
+    }
+
+    .font-mono {
+      font-family: var(--mono);
+    }
+
+    .font-editorial {
+      font-family: var(--editorial-serif);
+      font-style: italic;
+      font-weight: 400;
+    }
+
+    .rule {
+      height: 1px;
+      background: hsl(var(--border));
+      border: none;
+      margin: 0;
+    }
+
+    .rule-accent {
+      height: 1px;
+      background: hsl(var(--primary));
+      border: none;
+      margin: 0;
+    }
+
+    .text-link {
+      color: hsl(var(--text-primary));
+      text-decoration: none;
+      border-bottom: 1px solid hsl(var(--border));
+      transition: border-color 0.12s linear, color 0.12s linear;
+    }
+    .text-link:hover {
+      border-bottom-color: hsl(var(--text-primary));
+    }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      padding: 1px 5px;
+      background: hsl(var(--muted));
+      border: 1px solid hsl(var(--border-subtle));
+      border-radius: var(--radius);
+    }
+
+    /* Masthead Header */
+    .masthead {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: hsl(var(--background));
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .masthead-inner {
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 28px 20px 64px;
-    }
-    header {
+      padding: 0.9rem 1.75rem;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      gap: 16px;
+      justify-content: space-between;
+      gap: 1rem;
       flex-wrap: wrap;
-      margin-bottom: 20px;
     }
-    h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
-    .subtitle { color: var(--muted); font-size: 0.92rem; margin: 4px 0 0; }
-    .badges { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.95rem;
+    }
+
+    /* Micro turntable disc emblem */
+    .disc-emblem {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      color: hsl(var(--text-primary));
+    }
+
+    .disc-emblem .disc-rotor {
+      transform-origin: center;
+    }
+
+    body.has-running-jobs .disc-emblem .disc-rotor {
+      animation: vinyl-spin 4.5s linear infinite;
+    }
+
+    @keyframes vinyl-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .brand-kicker {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 2px;
+    }
+
+    .brand-title {
+      font-size: 1.3rem;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: hsl(var(--text-secondary));
+      margin: 2px 0 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .badges {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      flex-wrap: wrap;
+    }
+
     .badge {
-      font-size: 0.78rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-    .badge.ok { border-color: rgba(29, 185, 84, 0.45); color: #7ce8a1; }
-    .badge.warn { border-color: rgba(247, 144, 9, 0.55); color: #fec84b; }
-    .banner {
-      background: rgba(247, 144, 9, 0.1);
-      border: 1px solid rgba(247, 144, 9, 0.45);
-      border-radius: 12px;
-      padding: 16px 18px;
-      margin-bottom: 18px;
-    }
-    .banner h3 { margin: 0 0 6px; font-size: 0.98rem; color: #fec84b; }
-    .banner p { margin: 0 0 10px; font-size: 0.88rem; color: var(--text); }
-    .cmd-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .cmd-row {
-      display: flex;
-      justify-content: space-between;
+      display: inline-flex;
       align-items: center;
-      gap: 10px;
-      background: #0b0d11;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.82rem;
+      gap: 0.35rem;
+      padding: 0.3rem 0.55rem;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      color: hsl(var(--text-secondary));
     }
-    .cmd-row span { overflow-x: auto; white-space: nowrap; }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
+
+    .badge::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: hsl(var(--text-muted));
+      flex-shrink: 0;
     }
-    .tab-btn {
-      background: var(--panel);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-weight: 600;
-      font-size: 0.9rem;
+
+    .badge.ok {
+      color: hsl(var(--text-primary));
+      border-color: hsl(var(--primary) / 0.65);
     }
-    .tab-btn:hover {
-      background: var(--panel-2);
-      color: var(--text);
+    .badge.ok::before {
+      background: hsl(var(--primary));
     }
-    .tab-btn.active {
-      background: var(--panel-2);
-      color: var(--text);
-      border-color: rgba(29, 185, 84, 0.55);
-      box-shadow: inset 0 0 0 1px rgba(29, 185, 84, 0.2);
+
+    .badge.warn {
+      color: hsl(var(--warn));
+      border-color: hsl(var(--warn) / 0.65);
+      background: hsl(var(--warn-bg) / 0.55);
     }
-    .tab-panel.hidden { display: none; }
-    .pill.muted {
-      background: rgba(152, 162, 179, 0.14);
-      color: var(--muted);
+    .badge.warn::before {
+      background: hsl(var(--warn));
     }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-    }
-    .card.highlight { border-color: rgba(29, 185, 84, 0.45); }
-    .card h2 { margin: 0 0 8px; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .card p { margin: 0 0 12px; color: var(--muted); font-size: 0.88rem; }
-    .pill {
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(29, 185, 84, 0.16);
-      color: #7ce8a1;
-      font-weight: 600;
-    }
-    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
-    input[type="text"], input[type="password"], input[type="number"], select, input[type="file"] {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      margin-bottom: 12px;
-      font-size: 0.9rem;
-    }
+
+    /* Buttons — flat, crisp 1px borders, 2px radius */
     button, .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      padding: 9px 15px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: var(--accent);
-      color: #08120b;
-      font-weight: 600;
-      font-size: 0.88rem;
+      gap: 0.45rem;
+      padding: 0.58rem 1.15rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--primary));
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-foreground));
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.015em;
       cursor: pointer;
       text-decoration: none;
+      transition: background-color 0.1s linear, border-color 0.1s linear, color 0.1s linear;
     }
-    button:hover, .btn:hover { background: var(--accent-hover); }
+
+    button:hover:not(:disabled), .btn:hover {
+      background: hsl(var(--foreground));
+      border-color: hsl(var(--foreground));
+      color: hsl(var(--background));
+    }
+
     button.secondary, .btn.secondary {
-      background: var(--panel-2);
-      color: var(--text);
-      border-color: var(--border);
+      background: transparent;
+      color: hsl(var(--text-primary));
+      border: 1px solid hsl(var(--border));
     }
-    button.secondary:hover, .btn.secondary:hover { background: #29303d; }
-    button.small, .btn.small { padding: 5px 10px; font-size: 0.78rem; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .steps {
-      margin: 0 0 14px;
-      padding-left: 18px;
-      color: var(--text);
-      font-size: 0.87rem;
+
+    button.secondary:hover:not(:disabled), .btn.secondary:hover {
+      border-color: hsl(var(--text-primary));
+      background: hsl(var(--muted));
+      color: hsl(var(--text-primary));
     }
-    .steps li { margin-bottom: 6px; }
-    .steps a, .inline-link { color: #7ce8a1; text-decoration: underline; }
-    .dropzone {
-      border: 2px dashed var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      text-align: center;
-      background: var(--panel-2);
-      margin-bottom: 12px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
+
+    button.danger {
+      background: transparent;
+      color: hsl(var(--destructive));
+      border: 1px solid hsl(var(--destructive) / 0.55);
     }
-    .dropzone.dragover {
-      border-color: var(--accent);
-      background: rgba(29, 185, 84, 0.08);
+
+    button.danger:hover:not(:disabled) {
+      background: hsl(var(--destructive));
+      border-color: hsl(var(--destructive));
+      color: hsl(var(--destructive-foreground));
     }
-    .dropzone-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
-    .dropzone-sub { font-size: 0.8rem; color: var(--muted); }
+
+    button.small, .btn.small {
+      padding: 0.34rem 0.72rem;
+      font-size: 12px;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Main Editorial Container & Split Architecture */
+    .page-shell {
+      flex: 1;
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      border-left: 1px solid hsl(var(--border));
+      border-right: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Prerequisite Warning Band */
+    .banner {
+      padding: 1.25rem 1.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--warn-bg));
+    }
+    .banner h3 {
+      font-size: 15px;
+      color: hsl(var(--warn));
+      margin-bottom: 0.35rem;
+    }
+    .banner p {
+      margin: 0 0 0.75rem;
+      font-size: 13px;
+      color: hsl(var(--text-primary));
+    }
+    .cmd-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .cmd-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.5rem 0.75rem;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .cmd-row span { overflow-x: auto; white-space: nowrap; }
+
+    /* Expandable Studio Calibration (Settings) Band */
+    .settings-band {
+      border-bottom: 1px solid hsl(var(--border));
+      background: hsl(var(--background-secondary));
+      padding: 1.5rem 1.75rem;
+      animation: blur-reveal 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes blur-reveal {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .settings-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid hsl(var(--border));
+      margin-bottom: 1rem;
+    }
+
     .settings-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
+      gap: 1rem;
+      margin-bottom: 0.75rem;
     }
-    .helper { font-size: 0.78rem; color: var(--muted); margin: -8px 0 12px; }
-    .helper.warn { color: #fec84b; }
-    .playlists-grid {
+
+    /* Form Controls */
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: hsl(var(--text-muted));
+      margin-bottom: 0.4rem;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    input[type="file"] {
+      width: 100%;
+      height: 38px;
+      padding: 0 0.75rem;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      color: hsl(var(--text-primary));
+      font-family: var(--sans);
+      font-size: 13.5px;
+      margin-bottom: 0.85rem;
+      transition: border-color 0.1s linear, background-color 0.1s linear;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: hsl(var(--text-primary));
+      background: hsl(var(--card));
+    }
+
+    input::placeholder {
+      color: hsl(var(--text-muted));
+    }
+
+    .helper {
+      font-size: 12px;
+      color: hsl(var(--text-muted));
+      margin: -0.55rem 0 0.85rem;
+      line-height: 1.4;
+    }
+    .helper.warn {
+      color: hsl(var(--warn));
+      font-weight: 500;
+    }
+
+    /* Split Editorial Desk: Primary Workbench + Right Metadata Specimen Rail */
+    .workbench {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 12px;
-      margin-top: 14px;
+      grid-template-columns: minmax(0, 1.55fr) minmax(270px, 0.85fr);
+      border-bottom: 1px solid hsl(var(--border));
     }
-    .pl-item {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
+
+    .workbench-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .workbench-rail {
+      border-left: 1px solid hsl(var(--border));
+      background: hsl(var(--background-secondary));
+      padding: 1.75rem;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 10px;
+      gap: 1.5rem;
     }
-    .pl-title { font-weight: 600; font-size: 0.92rem; }
-    .pl-meta { color: var(--muted); font-size: 0.8rem; }
-    .progress-wrap {
-      width: 100%;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--panel-2);
+
+    /* Signature 1px Hairline Mode Switcher Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: hsl(var(--border));
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .tab-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 1.05rem 1.5rem;
+      border: none;
+      border-radius: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--text-secondary));
+      text-align: left;
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      transition: background-color 0.1s linear, color 0.1s linear;
+    }
+
+    .tab-btn:hover:not(.active) {
+      background: hsl(var(--muted));
+      color: hsl(var(--text-primary));
+    }
+
+    .tab-btn.active {
+      background: hsl(var(--card));
+      color: hsl(var(--text-primary));
+      box-shadow: inset 0 2px 0 hsl(var(--primary));
+    }
+
+    .tab-btn-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tab-index-code {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: hsl(var(--text-muted));
+    }
+
+    .tab-btn.active .tab-index-code {
+      color: hsl(var(--primary));
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: var(--radius);
+      border: 1px solid hsl(var(--primary) / 0.45);
+      background: hsl(var(--primary) / 0.1);
+      color: hsl(var(--primary));
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .pill.muted {
+      border-color: hsl(var(--border));
+      background: transparent;
+      color: hsl(var(--text-muted));
+    }
+
+    /* Panel Content */
+    .tab-panel {
+      padding: 1.75rem;
+      background: hsl(var(--card));
+      flex: 1;
+    }
+    .tab-panel.hidden { display: none; }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.15rem;
+    }
+
+    .panel-header h2 {
+      font-size: 22px;
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .panel-lead {
+      margin: 0 0 1.25rem;
+      color: hsl(var(--text-secondary));
+      font-size: 13.5px;
+      max-width: 60ch;
+    }
+
+    /* Numbered Exportify Steps Strip (from StepModalPattern) */
+    .steps-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1px;
+      background: hsl(var(--border));
+      border: 1px solid hsl(var(--border));
+      margin-bottom: 1.35rem;
+    }
+
+    .step-cell {
+      background: hsl(var(--background));
+      padding: 0.85rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 12.5px;
+      color: hsl(var(--text-secondary));
+    }
+
+    .step-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: hsl(var(--primary));
+      letter-spacing: 0.06em;
+    }
+
+    /* Vinyl Sleeve Dropzone (with SplitAuthLayout concentric hairline rings) */
+    .dropzone {
+      position: relative;
       overflow: hidden;
-      margin: 12px 0;
+      border: 1px dashed hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 2.1rem 1.5rem;
+      text-align: center;
+      background: hsl(var(--background));
+      margin-bottom: 1.15rem;
+      cursor: pointer;
+      transition: border-color 0.1s linear, background-color 0.1s linear;
     }
-    .progress-bar {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.2s ease;
+
+    .dropzone:hover {
+      border-color: hsl(var(--text-secondary));
+      background: hsl(var(--muted) / 0.55);
     }
-    .log {
-      max-height: 260px;
-      overflow-y: auto;
-      background: #0b0d11;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.8rem;
+
+    .dropzone.dragover {
+      border-style: solid;
+      border-color: hsl(var(--primary));
+      background: hsl(var(--primary) / 0.08);
     }
-    .log-row { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
-    .jobs-section { margin-top: 4px; }
-    .jobs-list { display: flex; flex-direction: column; gap: 14px; }
-    .job-card.running { border-color: rgba(29, 185, 84, 0.45); }
+
+    /* Concentric record grooves motif behind dropzone */
+    .dropzone-rings {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0.38;
+    }
+    .dropzone-rings span {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid hsl(var(--border));
+    }
+    .dropzone-rings .r1 { width: 280px; height: 280px; }
+    .dropzone-rings .r2 { width: 210px; height: 210px; }
+    .dropzone-rings .r3 { width: 140px; height: 140px; }
+    .dropzone-rings .r4 { width: 64px; height: 64px; border-color: hsl(var(--primary) / 0.45); }
+
+    .dropzone-content {
+      position: relative;
+      z-index: 1;
+    }
+
+    .dropzone-title {
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: 15px;
+      color: hsl(var(--text-primary));
+      margin-bottom: 4px;
+    }
+
+    .dropzone-sub {
+      font-size: 12px;
+      color: hsl(var(--text-muted));
+    }
+
+    /* Two-column input grid for Single Song Order Slip */
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 1rem;
+    }
+
+    /* Right Specimen Rail: Metadata & Audio Stage */
+    .placard-box {
+      border: 1px solid hsl(var(--border));
+      background: hsl(var(--background));
+      padding: 1.25rem;
+    }
+
+    .vinyl-stage {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid hsl(var(--border));
+      margin-bottom: 0.75rem;
+    }
+
+    .vinyl-graphic {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      position: relative;
+      border-radius: 50%;
+      border: 1px solid hsl(var(--border));
+      background:
+        radial-gradient(circle at center,
+          hsl(var(--background)) 0 4px,
+          hsl(var(--primary)) 4.5px 15px,
+          hsl(var(--border)) 15.5px 16px,
+          hsl(var(--card)) 16.5px 22px,
+          hsl(var(--border-subtle)) 22.5px 23px,
+          hsl(var(--card)) 23.5px 29px,
+          hsl(var(--border-subtle)) 29.5px 30px,
+          hsl(var(--card)) 30.5px 100%
+        );
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vinyl-graphic::after {
+      content: "";
+      position: absolute;
+      width: 1px;
+      height: 44%;
+      top: 6%;
+      left: 50%;
+      background: hsl(var(--text-muted) / 0.35);
+      transform-origin: bottom center;
+    }
+
+    body.has-running-jobs .vinyl-graphic {
+      animation: vinyl-spin 5s linear infinite;
+      border-color: hsl(var(--primary));
+    }
+
+    .metadata-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.75rem;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+    .metadata-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .metadata-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: hsl(var(--text-muted));
+      white-space: nowrap;
+    }
+    .metadata-value {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: hsl(var(--text-primary));
+      text-align: right;
+      word-break: break-word;
+    }
+
+    /* Minimal VU / Acoustic Hairline Visualizer */
+    .vu-meter {
+      display: grid;
+      grid-template-columns: repeat(24, 1fr);
+      gap: 3px;
+      align-items: end;
+      height: 28px;
+      padding-top: 0.5rem;
+    }
+    .vu-bar {
+      height: 4px;
+      background: hsl(var(--border));
+      transition: height 0.2s linear, background-color 0.2s linear;
+    }
+    body.has-running-jobs .vu-bar {
+      background: hsl(var(--primary));
+      animation: vu-pulse 1.1s ease-in-out infinite alternate;
+    }
+    body.has-running-jobs .vu-bar:nth-child(3n) { animation-delay: 0.15s; }
+    body.has-running-jobs .vu-bar:nth-child(4n) { animation-delay: 0.35s; }
+    body.has-running-jobs .vu-bar:nth-child(5n) { animation-delay: 0.55s; }
+    body.has-running-jobs .vu-bar:nth-child(2n) { animation-delay: 0.25s; }
+
+    @keyframes vu-pulse {
+      0% { height: 4px; opacity: 0.45; }
+      100% { height: 22px; opacity: 1; }
+    }
+
+    .colophon-note {
+      font-size: 12px;
+      color: hsl(var(--text-muted));
+      line-height: 1.55;
+      border-top: 1px solid hsl(var(--border));
+      padding-top: 0.9rem;
+    }
+
+    /* Pressing Queue & Active Downloads Section */
+    .jobs-section {
+      padding: 1.75rem;
+      background: hsl(var(--background));
+    }
+
+    .jobs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid hsl(var(--border));
+    }
+
+    .jobs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .job-card {
+      background: hsl(var(--card));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 1.25rem 1.35rem;
+    }
+
+    .job-card.running {
+      border-left: 3px solid hsl(var(--primary));
+    }
+
     .job-card-header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+      align-items: flex-start;
+      gap: 1rem;
       flex-wrap: wrap;
     }
+
     .job-card-title {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 0.6rem;
       flex-wrap: wrap;
       margin: 0;
-      font-size: 1.02rem;
+      font-size: 17px;
+      font-family: var(--display);
     }
+
     .status-pill {
-      font-size: 0.72rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-weight: 600;
-      background: var(--panel-2);
-      color: var(--muted);
-      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: var(--radius);
+      font-weight: 500;
+      background: hsl(var(--muted));
+      color: hsl(var(--text-secondary));
+      border: 1px solid hsl(var(--border));
     }
+
     .status-pill.running {
-      background: rgba(29, 185, 84, 0.16);
-      color: #7ce8a1;
-      border-color: rgba(29, 185, 84, 0.45);
+      background: hsl(var(--primary) / 0.14);
+      color: hsl(var(--primary));
+      border-color: hsl(var(--primary) / 0.55);
     }
+
     .status-pill.completed {
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--info);
-      border-color: rgba(56, 189, 248, 0.4);
+      background: hsl(var(--primary) / 0.1);
+      color: hsl(var(--text-primary));
+      border-color: hsl(var(--primary) / 0.6);
     }
+
     .status-pill.cancelled {
-      background: rgba(247, 144, 9, 0.14);
-      color: #fec84b;
-      border-color: rgba(247, 144, 9, 0.45);
+      background: hsl(var(--warn-bg));
+      color: hsl(var(--warn));
+      border-color: hsl(var(--warn) / 0.55);
     }
+
     .status-pill.failed {
-      background: rgba(240, 68, 56, 0.16);
-      color: #fda29b;
-      border-color: rgba(240, 68, 56, 0.45);
+      background: hsl(var(--destructive) / 0.12);
+      color: hsl(var(--destructive));
+      border-color: hsl(var(--destructive) / 0.55);
     }
-    button.danger {
-      background: rgba(240, 68, 56, 0.16);
-      color: #fda29b;
-      border-color: rgba(240, 68, 56, 0.45);
+
+    .progress-wrap {
+      width: 100%;
+      height: 5px;
+      border-radius: 0;
+      background: hsl(var(--muted));
+      border: 1px solid hsl(var(--border-subtle));
+      overflow: hidden;
+      margin: 0.9rem 0 0.55rem;
     }
-    button.danger:hover:not(:disabled) {
-      background: rgba(240, 68, 56, 0.28);
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: hsl(var(--primary));
+      transition: width 0.18s linear;
     }
-    .status-downloaded { color: #7ce8a1; }
-    .status-skipped { color: var(--info); }
-    .status-failed { color: #fda29b; }
+
+    .job-stats {
+      margin: 0 0 0.75rem;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: hsl(var(--text-secondary));
+    }
+
+    .log {
+      max-height: 240px;
+      overflow-y: auto;
+      background: hsl(var(--background));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      padding: 0.65rem 0.85rem;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+    }
+
+    .log-row {
+      padding: 3px 0;
+      border-bottom: 1px solid hsl(var(--border-subtle));
+    }
+    .log-row:last-child {
+      border-bottom: none;
+    }
+
+    .status-downloaded { color: hsl(var(--primary)); }
+    .status-skipped { color: hsl(var(--info)); }
+    .status-failed { color: hsl(var(--destructive)); }
+
+    /* Footer Colophon */
+    .colophon-footer {
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0.9rem 1.75rem;
+      border-top: 1px solid hsl(var(--border));
+      border-left: 1px solid hsl(var(--border));
+      border-right: 1px solid hsl(var(--border));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 12px;
+      color: hsl(var(--text-muted));
+    }
+
     .hidden { display: none !important; }
-    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row { display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; }
     .toast {
-      font-size: 0.84rem;
-      color: #7ce8a1;
-      margin-left: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: hsl(var(--primary));
+      margin-left: 6px;
     }
-    .toast.err { color: #fda29b; }
+    .toast.err { color: hsl(var(--destructive)); }
+
+    @media (max-width: 920px) {
+      .workbench {
+        grid-template-columns: 1fr;
+      }
+      .workbench-rail {
+        border-left: none;
+        border-top: 1px solid hsl(var(--border));
+      }
+      .steps-strip {
+        grid-template-columns: 1fr;
+      }
+      .form-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .masthead-inner, .tab-panel, .workbench-rail, .jobs-section, .settings-band {
+        padding-left: 1rem;
+        padding-right: 1rem;
+      }
+      .tabs {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Spotify to MP3</h1>
-        <p class="subtitle">Local playlist downloader — no YouTube API key, no manual config files.</p>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <div class="brand-lockup">
+        <svg class="disc-emblem" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <g class="disc-rotor">
+            <circle cx="20" cy="20" r="18.5" stroke="currentColor" stroke-width="1" />
+            <circle cx="20" cy="20" r="14" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.75" />
+            <circle cx="20" cy="20" r="10" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.75" />
+            <circle cx="20" cy="20" r="6" stroke="hsl(var(--primary))" stroke-width="1.25" />
+            <circle cx="20" cy="20" r="1.8" fill="currentColor" />
+            <line x1="20" y1="1.5" x2="20" y2="7" stroke="currentColor" stroke-opacity="0.45" stroke-width="0.9" />
+          </g>
+        </svg>
+        <div>
+          <div class="brand-kicker">
+            <span class="font-label">Catalog No. STMP3-02</span>
+            <span class="font-label" style="color: hsl(var(--primary));">· Local Archival Desk</span>
+          </div>
+          <h1 class="brand-title">Spotify to MP3</h1>
+          <p class="brand-sub">Print-first playlist &amp; single-cut audio extractor — <span class="font-editorial">no API keys required</span></p>
+        </div>
       </div>
-      <div class="badges">
+
+      <div class="header-actions">
         <div class="badges" id="health-badges"></div>
+        <button id="theme-toggle-btn" class="secondary small" type="button" title="Switch Warm Paper / Charcoal theme">Paper / Dark</button>
         <button id="toggle-settings-btn" class="secondary small" type="button">Settings</button>
       </div>
-    </header>
+    </div>
+  </header>
 
+  <div class="page-shell">
     <!-- Missing system tool helper banner -->
     <div id="prereq-banner" class="banner hidden">
       <h3>One-Time System Tool Needed</h3>
@@ -327,14 +1106,17 @@
     </div>
 
     <!-- Visual Settings Panel -->
-    <div id="settings-panel" class="card hidden" style="margin-bottom: 16px;">
-      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-        <h2>Settings</h2>
+    <div id="settings-panel" class="settings-band hidden">
+      <div class="settings-head">
+        <div>
+          <span class="font-label">Calibration / Local Environment</span>
+          <h2 style="font-size: 20px; margin-top: 3px;">Settings</h2>
+          <p class="font-caption" style="margin: 4px 0 0;">
+            Everything saved here is written directly to your local <code>.env</code> file and applied immediately—no text editor needed.
+          </p>
+        </div>
         <button id="close-settings-btn" class="secondary small" type="button">Close</button>
       </div>
-      <p>
-        Everything saved here is written directly to your local <code>.env</code> file and applied immediately—no text editor needed.
-      </p>
 
       <form id="settings-form">
         <div class="settings-grid">
@@ -368,96 +1150,204 @@
             </select>
           </div>
         </div>
-        <div class="row" style="margin-top: 6px;">
+        <div class="row">
           <button type="submit">Save Settings</button>
           <span id="settings-toast" class="toast"></span>
         </div>
       </form>
     </div>
 
-    <!-- Mode Tabs: Exportify Playlist Import vs. Single Song Search -->
-    <div class="tabs" role="tablist" aria-label="Download mode">
-      <button
-        id="tab-exportify"
-        class="tab-btn active"
-        type="button"
-        role="tab"
-        aria-selected="true"
-        aria-controls="panel-exportify"
-      >
-        Spotify Playlist Download <span class="pill">Exportify</span>
-      </button>
-      <button
-        id="tab-single"
-        class="tab-btn"
-        type="button"
-        role="tab"
-        aria-selected="false"
-        aria-controls="panel-single"
-      >
-        Single Song Download <span class="pill muted">Direct Search</span>
-      </button>
-    </div>
+    <!-- Split Editorial Workbench -->
+    <section class="workbench" aria-label="Audio source workspace">
+      <div class="workbench-main">
+        <!-- Mode Tabs -->
+        <div class="tabs" role="tablist" aria-label="Download mode">
+          <button
+            id="tab-exportify"
+            class="tab-btn active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-exportify"
+          >
+            <span class="tab-btn-meta">
+              <span class="tab-index-code">Side A · Batch Edition</span>
+              <span>Spotify Playlist Download</span>
+            </span>
+            <span class="pill">Exportify</span>
+          </button>
+          <button
+            id="tab-single"
+            class="tab-btn"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-single"
+          >
+            <span class="tab-btn-meta">
+              <span class="tab-index-code">Side B · 45 RPM Cut</span>
+              <span>Single Song Download</span>
+            </span>
+            <span class="pill muted">Direct Search</span>
+          </button>
+        </div>
 
-    <!-- Tab 1: Exportify CSV / JSON Import -->
-    <div id="panel-exportify" class="tab-panel" role="tabpanel" aria-labelledby="tab-exportify" style="margin-bottom: 16px;">
-      <div class="card highlight">
-        <h2>Exportify CSV / JSON Import <span class="pill">No API Setup</span></h2>
-        <p>Works with any free or Premium Spotify account—no Spotify Developer App required.</p>
-        <ol class="steps">
-          <li>
-            Open <a href="https://exportify.net/" target="_blank" rel="noopener noreferrer"><strong>Exportify.net ↗</strong></a>
-            and click <em>Get Started</em> to sign in with Spotify.
-          </li>
-          <li>Click <strong>Export</strong> next to the playlist you want to save a <code>.csv</code> file.</li>
-          <li>Drop that <code>.csv</code> file below (or click to browse) and hit <strong>Import &amp; Download</strong>.</li>
-        </ol>
-        <form id="import-form">
-          <div id="dropzone" class="dropzone">
-            <div id="dropzone-title" class="dropzone-title">Drop your Exportify .csv (or .json) file here</div>
-            <div class="dropzone-sub">or click to choose a file from your computer</div>
+        <!-- Tab 1: Exportify CSV / JSON Import -->
+        <div id="panel-exportify" class="tab-panel" role="tabpanel" aria-labelledby="tab-exportify">
+          <div class="panel-header">
+            <div>
+              <span class="font-label">Index Entry 01 · Playlist Import</span>
+              <h2>Exportify CSV / JSON Import <span class="pill">No API Setup</span></h2>
+            </div>
           </div>
-          <input id="import-file" type="file" accept=".csv,.json" class="hidden" />
-          <label for="import-name">Output folder name (optional)</label>
-          <input id="import-name" type="text" placeholder="Defaults to CSV filename" />
-          <div class="row">
-            <button type="submit">Import &amp; Download</button>
-            <a class="btn secondary" href="https://exportify.net/" target="_blank" rel="noopener noreferrer">Open Exportify ↗</a>
-          </div>
-        </form>
-      </div>
-    </div>
+          <p class="panel-lead">
+            Works with any free or Premium Spotify account—no Spotify Developer App required. Export your playlist tracklist as a CSV, drop the sleeve below, and extract local MP3s with embedded ID3 metadata.
+          </p>
 
-    <!-- Tab 2: Single Song Download -->
-    <div id="panel-single" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-single" style="margin-bottom: 16px;">
-      <div class="card">
-        <h2>Single Song Download <span class="pill">Direct Search</span></h2>
-        <p>Search YouTube Music / YouTube directly by song title and artist—no Spotify export or API key needed.</p>
-        <form id="single-song-form">
-          <label for="song-title">Song Title</label>
-          <input id="song-title" type="text" placeholder="e.g. Blinding Lights" required />
-          <label for="song-artist">Artist(s) (recommended)</label>
-          <input id="song-artist" type="text" placeholder="e.g. The Weeknd (separate multiple with commas)" />
-          <label for="song-album">Album (optional, for ID3 tag)</label>
-          <input id="song-album" type="text" placeholder="Optional" />
-          <label for="song-folder">Output folder name (optional)</label>
-          <input id="song-folder" type="text" placeholder="Defaults to Singles" />
-          <div class="row">
-            <button type="submit">Download Song</button>
+          <div class="steps-strip">
+            <div class="step-cell">
+              <span class="step-num">01 / EXPORT</span>
+              <span>Open <a class="text-link" href="https://exportify.net/" target="_blank" rel="noopener noreferrer"><strong>Exportify.net ↗</strong></a> and sign in with Spotify.</span>
+            </div>
+            <div class="step-cell">
+              <span class="step-num">02 / SAVE CSV</span>
+              <span>Click <strong>Export</strong> next to any playlist to download its <code>.csv</code> index.</span>
+            </div>
+            <div class="step-cell">
+              <span class="step-num">03 / EXTRACT</span>
+              <span>Drop that <code>.csv</code> file below and select <strong>Import &amp; Download</strong>.</span>
+            </div>
           </div>
-        </form>
+
+          <form id="import-form">
+            <div id="dropzone" class="dropzone">
+              <div class="dropzone-rings" aria-hidden="true">
+                <span class="r1"></span>
+                <span class="r2"></span>
+                <span class="r3"></span>
+                <span class="r4"></span>
+              </div>
+              <div class="dropzone-content">
+                <div id="dropzone-title" class="dropzone-title">Drop your Exportify .csv (or .json) file here</div>
+                <div class="dropzone-sub">or click to browse a tracklist index from your computer</div>
+              </div>
+            </div>
+            <input id="import-file" type="file" accept=".csv,.json" class="hidden" />
+            <label for="import-name">Output folder name (optional)</label>
+            <input id="import-name" type="text" placeholder="Defaults to CSV filename" />
+            <div class="row">
+              <button type="submit">Import &amp; Download</button>
+              <a class="btn secondary" href="https://exportify.net/" target="_blank" rel="noopener noreferrer">Open Exportify ↗</a>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab 2: Single Song Download -->
+        <div id="panel-single" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-single">
+          <div class="panel-header">
+            <div>
+              <span class="font-label">Index Entry 02 · Single Cut</span>
+              <h2>Single Song Download <span class="pill">Direct Search</span></h2>
+            </div>
+          </div>
+          <p class="panel-lead">
+            Search YouTube Music &amp; YouTube directly by song title and artist—no Spotify export or API key needed. Single tracks are filed under your Singles folder unless specified.
+          </p>
+
+          <form id="single-song-form">
+            <div class="form-grid-2">
+              <div>
+                <label for="song-title">Song Title</label>
+                <input id="song-title" type="text" placeholder="e.g. Blinding Lights" required />
+              </div>
+              <div>
+                <label for="song-artist">Artist(s) (recommended)</label>
+                <input id="song-artist" type="text" placeholder="e.g. The Weeknd (separate multiple with commas)" />
+              </div>
+              <div>
+                <label for="song-album">Album (optional, for ID3 tag)</label>
+                <input id="song-album" type="text" placeholder="Optional" />
+              </div>
+              <div>
+                <label for="song-folder">Output folder name (optional)</label>
+                <input id="song-folder" type="text" placeholder="Defaults to Singles" />
+              </div>
+            </div>
+            <div class="row" style="margin-top: 0.25rem;">
+              <button type="submit">Download Song</button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+
+      <!-- Right Editorial Specimen Rail -->
+      <aside class="workbench-rail" aria-label="Pressing specifications">
+        <div>
+          <span class="font-label">Specimen Placard</span>
+          <h3 style="font-size: 18px; margin: 4px 0 1rem;">Active Pressing Spec</h3>
+
+          <div class="placard-box">
+            <div class="vinyl-stage">
+              <div class="vinyl-graphic" aria-hidden="true"></div>
+              <div>
+                <div id="rail-deck-status" class="font-label" style="color: hsl(var(--primary));">DECK IDLE</div>
+                <div id="rail-mode-name" style="font-size: 14px; font-weight: 500; margin-top: 2px;">Side A · Playlist Archive</div>
+                <div class="font-caption" id="rail-queue-sub">Ready for CSV / JSON or single query</div>
+              </div>
+            </div>
+
+            <div class="metadata-row">
+              <span class="metadata-label">Codec</span>
+              <span class="metadata-value" id="spec-bitrate">MP3 · 192 kbps</span>
+            </div>
+            <div class="metadata-row">
+              <span class="metadata-label">Workers</span>
+              <span class="metadata-value" id="spec-workers">3 parallel</span>
+            </div>
+            <div class="metadata-row">
+              <span class="metadata-label">Library Root</span>
+              <span class="metadata-value" id="spec-output">downloads</span>
+            </div>
+            <div class="metadata-row">
+              <span class="metadata-label">Cookies</span>
+              <span class="metadata-value" id="spec-cookies">None</span>
+            </div>
+
+            <div class="vu-meter" aria-hidden="true">
+              <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+              <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+              <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+              <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+              <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+              <span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span><span class="vu-bar"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="colophon-note">
+          <span class="font-label" style="display: block; margin-bottom: 4px;">Archival Notes</span>
+          Matches are scored across YouTube Music and YouTube fallback, converted locally via FFmpeg, tagged with ID3 metadata, and deduplicated against existing files on disk.
+        </div>
+      </aside>
+    </section>
 
     <!-- Concurrent Job Progress List -->
-    <div id="jobs-section" class="jobs-section hidden">
-      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-        <h2 style="margin: 0; font-size: 1.1rem;">Downloads</h2>
+    <section id="jobs-section" class="jobs-section hidden" aria-label="Downloads queue">
+      <div class="jobs-header">
+        <div>
+          <span class="font-label">Pressing Queue · Live Cue Sheet</span>
+          <h2 style="font-size: 20px; margin-top: 2px;">Downloads</h2>
+        </div>
         <button id="clear-finished-btn" class="secondary small hidden" type="button">Clear Finished</button>
       </div>
       <div id="jobs-list" class="jobs-list"></div>
-    </div>
+    </section>
   </div>
+
+  <footer class="colophon-footer">
+    <span>Spotify to MP3 — Editorial Pressing Desk</span>
+    <span class="font-mono">LOCALHOST · FFmpeg + yt-dlp + ytmusicapi</span>
+  </footer>
 
   <script>
     const healthBadges = document.getElementById("health-badges");
@@ -477,8 +1367,31 @@
     const tabSingle = document.getElementById("tab-single");
     const panelExportify = document.getElementById("panel-exportify");
     const panelSingle = document.getElementById("panel-single");
+    const themeToggleBtn = document.getElementById("theme-toggle-btn");
+
+    const railDeckStatus = document.getElementById("rail-deck-status");
+    const railModeName = document.getElementById("rail-mode-name");
+    const railQueueSub = document.getElementById("rail-queue-sub");
+    const specBitrate = document.getElementById("spec-bitrate");
+    const specWorkers = document.getElementById("spec-workers");
+    const specOutput = document.getElementById("spec-output");
+    const specCookies = document.getElementById("spec-cookies");
 
     const jobControllers = new Map();
+
+    function syncThemeLabel() {
+      const isDark = document.documentElement.classList.contains("dark");
+      themeToggleBtn.textContent = isDark ? "Warm Paper" : "Charcoal Dark";
+    }
+    syncThemeLabel();
+
+    themeToggleBtn.addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      try {
+        localStorage.setItem("editorialTheme", isDark ? "dark" : "light");
+      } catch (_) {}
+      syncThemeLabel();
+    });
 
     function setActiveTab(tabName, persist = true) {
       const isSingle = tabName === "single";
@@ -489,6 +1402,10 @@
       tabSingle.classList.toggle("active", isSingle);
       tabSingle.setAttribute("aria-selected", String(isSingle));
       panelSingle.classList.toggle("hidden", !isSingle);
+
+      railModeName.textContent = isSingle
+        ? "Side B · Single Cut (45 RPM)"
+        : "Side A · Playlist Archive";
 
       if (persist) {
         try {
@@ -574,6 +1491,11 @@
       document.getElementById("cfg-workers").value = cfg.max_workers || 3;
       document.getElementById("cfg-cookies").value = cfg.cookies_from_browser || "";
       updateWorkersHint();
+
+      specBitrate.textContent = `MP3 · ${cfg.audio_bitrate || "192"} kbps`;
+      specWorkers.textContent = `${cfg.max_workers || 3} parallel`;
+      specOutput.textContent = cfg.output_dir || "downloads";
+      specCookies.textContent = cfg.cookies_from_browser || "None";
     }
 
     document.getElementById("cfg-workers").addEventListener("input", updateWorkersHint);
@@ -649,14 +1571,27 @@
     function updateJobsChrome() {
       const hasAny = jobControllers.size > 0;
       jobsSection.classList.toggle("hidden", !hasAny);
+      let runningCount = 0;
       let hasFinished = false;
       for (const ctrl of jobControllers.values()) {
-        if (ctrl.status !== "running") {
+        if (ctrl.status === "running") {
+          runningCount += 1;
+        } else {
           hasFinished = true;
-          break;
         }
       }
       clearFinishedBtn.classList.toggle("hidden", !hasFinished);
+      document.body.classList.toggle("has-running-jobs", runningCount > 0);
+      if (runningCount > 0) {
+        railDeckStatus.textContent = `DECK ACTIVE · ${runningCount} PRESSING`;
+        railQueueSub.textContent = `${runningCount} active transfer${runningCount === 1 ? "" : "s"} in queue`;
+      } else if (hasAny) {
+        railDeckStatus.textContent = "DECK STANDBY";
+        railQueueSub.textContent = `${jobControllers.size} catalog record${jobControllers.size === 1 ? "" : "s"} below`;
+      } else {
+        railDeckStatus.textContent = "DECK IDLE";
+        railQueueSub.textContent = "Ready for CSV / JSON or single query";
+      }
     }
 
     function appendLogRow(logEl, text, cssClass = "") {
@@ -689,7 +1624,7 @@
       if (jobControllers.has(jobId)) return;
 
       const cardEl = document.createElement("div");
-      cardEl.className = "card job-card";
+      cardEl.className = "job-card";
       cardEl.dataset.jobId = jobId;
       cardEl.innerHTML = `
         <div class="job-card-header">
@@ -706,7 +1641,7 @@
           </div>
         </div>
         <div class="progress-wrap"><div class="progress-bar"></div></div>
-        <p class="job-stats" style="margin-bottom: 10px;"></p>
+        <p class="job-stats"></p>
         <div class="log"></div>
       `;
 
