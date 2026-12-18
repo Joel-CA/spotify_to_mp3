@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import webbrowser
 from pathlib import Path
@@ -51,10 +52,19 @@ def _run_pipeline_with_progress(
     output_subdir: Optional[str] = None,
 ) -> DownloadSummary:
     cache = TrackCache(settings.cache_db_path) if use_cache else None
-    resolver = YouTubeResolver(max_duration_delta_sec=settings.max_duration_delta_sec)
+    resolver = YouTubeResolver(
+        max_duration_delta_sec=settings.max_duration_delta_sec,
+        cookies_from_browser=cookies_from_browser,
+        cookies_file=settings.cookies_file,
+        proxies=settings.ytdlp_proxies,
+        pot_provider_url=settings.pot_provider_url,
+    )
     downloader = AudioDownloader(
         audio_bitrate=bitrate,
         cookies_from_browser=cookies_from_browser,
+        cookies_file=settings.cookies_file,
+        proxies=settings.ytdlp_proxies,
+        pot_provider_url=settings.pot_provider_url,
     )
     pipeline = PlaylistPipeline(
         resolver=resolver,
@@ -181,7 +191,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Launch the local-first web UI for Exportify CSV/JSON playlist downloads.",
     )
     srv.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
-    srv.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
+    srv.add_argument(
+        "--port",
+        type=int,
+        default=int(os.getenv("PORT", "8000")),
+        help="Bind port (default: PORT env or 8000).",
+    )
     srv.add_argument(
         "--no-browser",
         action="store_true",

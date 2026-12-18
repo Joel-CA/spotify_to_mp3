@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any, Callable, Optional
+from pathlib import Path
+from typing import Any, Callable, Optional, Sequence
 
+from .config import ProxyRotator, build_ytdlp_network_opts
 from .models import MatchCandidate, Track
 
 logger = logging.getLogger(__name__)
@@ -78,10 +80,18 @@ class YouTubeResolver:
         max_duration_delta_sec: float = 20.0,
         ytmusic_client: Any = None,
         ytdlp_search_fn: Optional[Callable[[str, int], list[MatchCandidate]]] = None,
+        cookies_from_browser: Optional[str] = None,
+        cookies_file: Optional[Path] = None,
+        proxies: Sequence[str] = (),
+        pot_provider_url: Optional[str] = None,
     ) -> None:
         self.max_duration_delta_sec = max_duration_delta_sec
         self._ytmusic = ytmusic_client
         self._ytdlp_search_fn = ytdlp_search_fn
+        self._cookies_from_browser = cookies_from_browser
+        self._cookies_file = cookies_file
+        self._proxy_rotator = ProxyRotator(tuple(proxies))
+        self._pot_provider_url = pot_provider_url
 
     def _get_ytmusic(self) -> Any:
         if self._ytmusic is not None:
@@ -134,12 +144,20 @@ class YouTubeResolver:
         import yt_dlp
 
         search_expr = f"ytsearch{max(limit, 5)}:{query}"
-        ydl_opts = {
+        ydl_opts: dict[str, Any] = {
             "quiet": True,
             "no_warnings": True,
             "skip_download": True,
             "extract_flat": True,
         }
+        ydl_opts.update(
+            build_ytdlp_network_opts(
+                cookies_from_browser=self._cookies_from_browser,
+                cookies_file=self._cookies_file,
+                proxy_rotator=self._proxy_rotator,
+                pot_provider_url=self._pot_provider_url,
+            )
+        )
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(search_expr, download=False)

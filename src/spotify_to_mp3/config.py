@@ -2,13 +2,103 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 import shutil
+import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from dotenv import load_dotenv, set_key
+
+
+class ProxyRotator:
+    """Thread-safe round-robin selector for outbound proxy URLs."""
+
+    def __init__(self, proxies: tuple[str, ...] = ()) -> None:
+        self._proxies = tuple(p.strip() for p in proxies if p and p.strip())
+        self._index = 0
+        self._lock = threading.Lock()
+
+    def next_proxy(self) -> Optional[str]:
+        if not self._proxies:
+            return None
+        with self._lock:
+            proxy = self._proxies[self._index % len(self._proxies)]
+            self._index += 1
+            return proxy
+
+    def __bool__(self) -> bool:
+        return bool(self._proxies)
+
+
+def _parse_bool_env(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_proxies_env() -> tuple[str, ...]:
+    items: list[str] = []
+    single = (os.getenv("YTDLP_PROXY") or "").strip()
+    if single:
+        items.append(single)
+    many = os.getenv("YTDLP_PROXY_LIST") or ""
+    for part in many.split(","):
+        cleaned = part.strip()
+        if cleaned and cleaned not in items:
+            items.append(cleaned)
+    return tuple(items)
+
+
+def _resolve_cookies_file(cache_db_path: Path) -> Optional[Path]:
+    raw_file = (os.getenv("COOKIES_FILE") or "").strip()
+    if raw_file:
+        return Path(raw_file)
+
+    raw_b64 = (os.getenv("COOKIES_B64") or "").strip()
+    if not raw_b64:
+        return None
+
+    try:
+        decoded = base64.b64decode(raw_b64, validate=True)
+    except (binascii.Error, ValueError):
+        return None
+
+    target_dir = cache_db_path.parent if str(cache_db_path.parent) not in ("", ".") else Path(tempfile.gettempdir())
+    target_dir.mkdir(parents=True, exist_ok=True)
+    cookie_path = target_dir / ".yt_cookies.txt"
+    cookie_path.write_bytes(decoded)
+    return cookie_path
+
+
+def build_ytdlp_network_opts(
+    *,
+    cookies_from_browser: Optional[str] = None,
+    cookies_file: Optional[Path] = None,
+    proxy_rotator: Optional[ProxyRotator] = None,
+    pot_provider_url: Optional[str] = None,
+) -> dict[str, Any]:
+    """Build shared cookie, proxy, and PO-token options for yt-dlp calls."""
+    opts: dict[str, Any] = {}
+    if cookies_file and cookies_file.exists():
+        opts["cookiefile"] = str(cookies_file)
+    elif cookies_from_browser:
+        opts["cookiesfrombrowser"] = (cookies_from_browser,)
+
+    proxy = proxy_rotator.next_proxy() if proxy_rotator is not None else None
+    if proxy:
+        opts["proxy"] = proxy
+
+    if pot_provider_url:
+        opts["extractor_args"] = {
+            "youtubepot-bgutilhttp": {"base_url": [pot_provider_url]}
+        }
+    return opts
 
 
 @dataclass(slots=True)
@@ -21,6 +111,16 @@ class Settings:
     max_duration_delta_sec: float = 20.0
     request_jitter_sec: float = 0.4
     cookies_from_browser: Optional[str] = None
+    cookies_file: Optional[Path] = None
+    ytdlp_proxies: tuple[str, ...] = ()
+    pot_provider_url: Optional[str] = None
+    hosted_mode: bool = False
+    max_concurrent_jobs: int = 2
+    max_active_jobs_per_session: int = 1
+    max_tracks_per_job: int = 1000
+    max_upload_mb: int = 10
+    job_ttl_minutes: int = 45
+    session_secret: Optional[str] = None
     env_file: Path = Path(".env")
 
     def save_to_env(self, env_path: Optional[Path] = None) -> Path:
@@ -66,17 +166,30 @@ class Settings:
             except ValueError:
                 return default
 
+        cache_db_path = Path(
+            os.getenv("CACHE_DB_PATH", ".spotify_to_mp3_cache.sqlite3")
+        )
+        hosted_mode = _parse_bool_env("HOSTED_MODE", False)
+
         return cls(
             output_dir=Path(os.getenv("OUTPUT_DIR", "downloads")),
-            cache_db_path=Path(
-                os.getenv("CACHE_DB_PATH", ".spotify_to_mp3_cache.sqlite3")
-            ),
+            cache_db_path=cache_db_path,
             audio_bitrate=os.getenv("AUDIO_BITRATE", "192"),
             max_workers=max(1, _int_env("MAX_WORKERS", 3)),
             max_results=max(1, _int_env("MAX_RESULTS", 3)),
             max_duration_delta_sec=_float_env("MAX_DURATION_DELTA_SEC", 20.0),
             request_jitter_sec=max(0.0, _float_env("REQUEST_JITTER_SEC", 0.4)),
             cookies_from_browser=os.getenv("COOKIES_FROM_BROWSER") or None,
+            cookies_file=_resolve_cookies_file(cache_db_path),
+            ytdlp_proxies=_parse_proxies_env(),
+            pot_provider_url=(os.getenv("POT_PROVIDER_URL") or "").strip() or None,
+            hosted_mode=hosted_mode,
+            max_concurrent_jobs=max(1, _int_env("MAX_CONCURRENT_JOBS", 2)),
+            max_active_jobs_per_session=max(1, _int_env("MAX_ACTIVE_JOBS_PER_SESSION", 1)),
+            max_tracks_per_job=max(1, _int_env("MAX_TRACKS_PER_JOB", 1000)),
+            max_upload_mb=max(1, _int_env("MAX_UPLOAD_MB", 10)),
+            job_ttl_minutes=max(1, _int_env("JOB_TTL_MINUTES", 45)),
+            session_secret=(os.getenv("SESSION_SECRET") or "").strip() or None,
             env_file=target_env,
         )
 

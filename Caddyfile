@@ -1,0 +1,14 @@
+# Caddy reverse proxy for Spotify to MP3
+# - By default (:80), serves plain HTTP on your server's public IP for quick testing.
+# - Set APP_SITE_ADDRESS=your-domain.duckdns.org (or your custom domain) in .env
+#   to enable automatic Let's Encrypt HTTPS on ports 80/443.
+
+{$APP_SITE_ADDRESS::80} {
+	request_body {
+		max_size 12MB
+	}
+
+	reverse_proxy spotify-to-mp3:8000 {
+		flush_interval -1
+	}
+}

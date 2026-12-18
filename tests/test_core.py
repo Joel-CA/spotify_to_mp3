@@ -254,6 +254,52 @@ class TestDownloaderCacheAndPipeline(unittest.TestCase):
         self.assertIsInstance(args.max_results, int)
         self.assertEqual(args.max_results, 5)
 
+    def test_downloader_rotates_proxies_and_applies_cookiefile_and_pot_url(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cookies_path = tmp_path / "cookies.txt"
+            cookies_path.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+
+            seen_opts: list[dict] = []
+
+            class SpyYDL:
+                def __init__(self, opts: dict) -> None:
+                    seen_opts.append(opts)
+                    self.opts = opts
+
+                def __enter__(self) -> SpyYDL:
+                    return self
+
+                def __exit__(self, *args) -> None:
+                    return None
+
+                def download(self, urls: list[str]) -> None:
+                    raise RuntimeError("Force next candidate")
+
+            downloader = AudioDownloader(
+                audio_bitrate="256",
+                cookies_file=cookies_path,
+                proxies=("socks5://p1:1080", "http://p2:8080"),
+                pot_provider_url="http://bgutil-provider:4416",
+                ytdlp_factory=SpyYDL,
+                tag_fn=lambda p, t: None,
+            )
+            track = Track(title="Test", artists=["Artist"])
+            cands = [
+                MatchCandidate("v1", "Test", "Artist", 180.0, "ytmusic"),
+                MatchCandidate("v2", "Test", "Artist", 180.0, "ytdlp"),
+            ]
+            downloader.download_track(track, cands, tmp_path / "out")
+
+            self.assertEqual(len(seen_opts), 2)
+            self.assertEqual(seen_opts[0]["proxy"], "socks5://p1:1080")
+            self.assertEqual(seen_opts[1]["proxy"], "http://p2:8080")
+            self.assertEqual(seen_opts[0]["cookiefile"], str(cookies_path))
+            self.assertEqual(
+                seen_opts[0]["extractor_args"],
+                {"youtubepot-bgutilhttp": {"base_url": ["http://bgutil-provider:4416"]}},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

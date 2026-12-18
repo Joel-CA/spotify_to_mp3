@@ -1,11 +1,51 @@
 services:
+  bgutil-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    restart: unless-stopped
+
   spotify-to-mp3:
     build: .
-    ports:
-      - "127.0.0.1:8000:8000"
-    env_file:
-      - .env
+    depends_on:
+      - bgutil-provider
+    expose:
+      - "8000"
+    environment:
+      HOSTED_MODE: ${HOSTED_MODE:-true}
+      POT_PROVIDER_URL: ${POT_PROVIDER_URL:-http://bgutil-provider:4416}
+      OUTPUT_DIR: /data/downloads
+      CACHE_DB_PATH: /data/cache.sqlite3
+      AUDIO_BITRATE: ${AUDIO_BITRATE:-192}
+      MAX_WORKERS: ${MAX_WORKERS:-2}
+      MAX_CONCURRENT_JOBS: ${MAX_CONCURRENT_JOBS:-2}
+      MAX_ACTIVE_JOBS_PER_SESSION: ${MAX_ACTIVE_JOBS_PER_SESSION:-1}
+      MAX_TRACKS_PER_JOB: ${MAX_TRACKS_PER_JOB:-1000}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+      JOB_TTL_MINUTES: ${JOB_TTL_MINUTES:-45}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      COOKIES_FILE: ${COOKIES_FILE:-}
+      COOKIES_B64: ${COOKIES_B64:-}
+      YTDLP_PROXY: ${YTDLP_PROXY:-}
+      YTDLP_PROXY_LIST: ${YTDLP_PROXY_LIST:-}
     volumes:
       - ./downloads:/data/downloads
       - ./data:/data
     restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - spotify-to-mp3
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_SITE_ADDRESS: ${APP_SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

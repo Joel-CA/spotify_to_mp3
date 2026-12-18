@@ -5,10 +5,11 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 import httpx
 
+from .config import ProxyRotator, build_ytdlp_network_opts
 from .models import MatchCandidate, Track
 
 logger = logging.getLogger(__name__)
@@ -91,9 +92,15 @@ class AudioDownloader:
         cookies_from_browser: Optional[str] = None,
         ytdlp_factory: Optional[Callable[[dict[str, Any]], Any]] = None,
         tag_fn: Optional[Callable[[Path, Track], None]] = None,
+        cookies_file: Optional[Path] = None,
+        proxies: Sequence[str] = (),
+        pot_provider_url: Optional[str] = None,
     ) -> None:
         self.audio_bitrate = audio_bitrate
         self.cookies_from_browser = cookies_from_browser
+        self.cookies_file = cookies_file
+        self.pot_provider_url = pot_provider_url
+        self._proxy_rotator = ProxyRotator(tuple(proxies))
         self._ytdlp_factory = ytdlp_factory
         self._tag_fn = tag_fn or embed_id3_tags
 
@@ -112,8 +119,14 @@ class AudioDownloader:
                 }
             ],
         }
-        if self.cookies_from_browser:
-            opts["cookiesfrombrowser"] = (self.cookies_from_browser,)
+        opts.update(
+            build_ytdlp_network_opts(
+                cookies_from_browser=self.cookies_from_browser,
+                cookies_file=self.cookies_file,
+                proxy_rotator=self._proxy_rotator,
+                pot_provider_url=self.pot_provider_url,
+            )
+        )
         return opts
 
     def download_track(
@@ -138,10 +151,10 @@ class AudioDownloader:
             return None, None, "No matching YouTube audio candidates found.", False
 
         target_stem = final_path.with_suffix("")
-        ydl_opts = self._build_ydl_opts(target_stem)
 
         last_error: Optional[str] = None
         for candidate in candidates:
+            ydl_opts = self._build_ydl_opts(target_stem)
             try:
                 if self._ytdlp_factory is not None:
                     with self._ytdlp_factory(ydl_opts) as ydl:

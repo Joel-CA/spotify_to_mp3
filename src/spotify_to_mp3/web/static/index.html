@@ -899,6 +899,10 @@
       padding: 1.25rem 1.35rem;
     }
 
+    .job-card.queued {
+      border-left: 3px solid hsl(var(--secondary));
+    }
+
     .job-card.running {
       border-left: 3px solid hsl(var(--primary));
     }
@@ -932,6 +936,12 @@
       background: hsl(var(--muted));
       color: hsl(var(--text-secondary));
       border: 1px solid hsl(var(--border));
+    }
+
+    .status-pill.queued {
+      background: hsl(var(--muted));
+      color: hsl(var(--text-primary));
+      border-color: hsl(var(--secondary) / 0.65);
     }
 
     .status-pill.running {
@@ -1233,8 +1243,21 @@
               </div>
             </div>
             <input id="import-file" type="file" accept=".csv,.json" class="hidden" />
-            <label for="import-name">Output folder name (optional)</label>
-            <input id="import-name" type="text" placeholder="Defaults to CSV filename" />
+            <div class="form-grid-2">
+              <div id="import-name-wrap">
+                <label id="import-name-label" for="import-name">Output folder name (optional)</label>
+                <input id="import-name" type="text" placeholder="Defaults to CSV filename" />
+              </div>
+              <div id="import-bitrate-wrap" class="hidden">
+                <label for="import-bitrate">MP3 Audio Quality</label>
+                <select id="import-bitrate">
+                  <option value="128">128 kbps (smaller files)</option>
+                  <option value="192" selected>192 kbps (balanced)</option>
+                  <option value="256">256 kbps (high quality)</option>
+                  <option value="320">320 kbps (maximum MP3)</option>
+                </select>
+              </div>
+            </div>
             <div class="row">
               <button type="submit">Import &amp; Download</button>
               <a class="btn secondary" href="https://exportify.net/" target="_blank" rel="noopener noreferrer">Open Exportify ↗</a>
@@ -1268,9 +1291,18 @@
                 <label for="song-album">Album (optional, for ID3 tag)</label>
                 <input id="song-album" type="text" placeholder="Optional" />
               </div>
-              <div>
+              <div id="song-folder-wrap">
                 <label for="song-folder">Output folder name (optional)</label>
                 <input id="song-folder" type="text" placeholder="Defaults to Singles" />
+              </div>
+              <div id="song-bitrate-wrap" class="hidden">
+                <label for="song-bitrate">MP3 Audio Quality</label>
+                <select id="song-bitrate">
+                  <option value="128">128 kbps (smaller files)</option>
+                  <option value="192" selected>192 kbps (balanced)</option>
+                  <option value="256">256 kbps (high quality)</option>
+                  <option value="320">320 kbps (maximum MP3)</option>
+                </select>
               </div>
             </div>
             <div class="row" style="margin-top: 0.25rem;">
@@ -1305,11 +1337,11 @@
               <span class="metadata-value" id="spec-workers">3 parallel</span>
             </div>
             <div class="metadata-row">
-              <span class="metadata-label">Library Root</span>
+              <span id="spec-output-label" class="metadata-label">Library Root</span>
               <span class="metadata-value" id="spec-output">downloads</span>
             </div>
             <div class="metadata-row">
-              <span class="metadata-label">Cookies</span>
+              <span id="spec-cookies-label" class="metadata-label">Cookies</span>
               <span class="metadata-value" id="spec-cookies">None</span>
             </div>
 
@@ -1326,7 +1358,7 @@
 
         <div class="colophon-note">
           <span class="font-label" style="display: block; margin-bottom: 4px;">Archival Notes</span>
-          Matches are scored across YouTube Music and YouTube fallback, converted locally via FFmpeg, tagged with ID3 metadata, and deduplicated against existing files on disk.
+          <span id="rail-colophon-text">Matches are scored across YouTube Music and YouTube fallback, converted locally via FFmpeg, tagged with ID3 metadata, and deduplicated against existing files on disk.</span>
         </div>
       </aside>
     </section>
@@ -1346,7 +1378,7 @@
 
   <footer class="colophon-footer">
     <span>Spotify to MP3 — Editorial Pressing Desk</span>
-    <span class="font-mono">LOCALHOST · FFmpeg + yt-dlp + ytmusicapi</span>
+    <span id="footer-mode-text" class="font-mono">LOCALHOST · FFmpeg + yt-dlp + ytmusicapi</span>
   </footer>
 
   <script>
@@ -1485,6 +1517,54 @@
       }
     }
 
+    let currentConfig = null;
+
+    function applyHostedModeUI(cfg) {
+      const hosted = Boolean(cfg.hosted_mode);
+      document.getElementById("toggle-settings-btn").classList.toggle("hidden", hosted);
+      if (hosted) {
+        settingsPanel.classList.add("hidden");
+        prereqBanner.classList.add("hidden");
+      }
+
+      document.getElementById("import-bitrate-wrap").classList.toggle("hidden", !hosted);
+      document.getElementById("song-bitrate-wrap").classList.toggle("hidden", !hosted);
+      document.getElementById("song-folder-wrap").classList.toggle("hidden", hosted);
+
+      const importNameLabel = document.getElementById("import-name-label");
+      const importNameInput = document.getElementById("import-name");
+      if (hosted) {
+        importNameLabel.textContent = "Playlist / ZIP name (optional)";
+        importNameInput.placeholder = "Defaults to CSV filename";
+        document.getElementById("import-bitrate").value = cfg.audio_bitrate || "192";
+        document.getElementById("song-bitrate").value = cfg.audio_bitrate || "192";
+      } else {
+        importNameLabel.textContent = "Output folder name (optional)";
+        importNameInput.placeholder = "Defaults to CSV filename";
+      }
+
+      const specOutputLabel = document.getElementById("spec-output-label");
+      const specCookiesLabel = document.getElementById("spec-cookies-label");
+      const railColophonText = document.getElementById("rail-colophon-text");
+      const footerModeText = document.getElementById("footer-mode-text");
+
+      if (hosted) {
+        specOutputLabel.textContent = "Retention";
+        specOutput.textContent = `${cfg.job_ttl_minutes || 45}m TTL`;
+        specCookiesLabel.textContent = "Queue Limit";
+        specCookies.textContent = `${cfg.max_concurrent_jobs || 2} active · ${cfg.max_tracks_per_job || 1000} max`;
+        railColophonText.textContent =
+          `Hosted browser session: only you can view or download your active jobs. Extracted files expire automatically after ${cfg.job_ttl_minutes || 45} minutes.`;
+        footerModeText.textContent = "HOSTED SERVICE · FFmpeg + yt-dlp + ytmusicapi";
+      } else {
+        specOutputLabel.textContent = "Library Root";
+        specCookiesLabel.textContent = "Cookies";
+        railColophonText.textContent =
+          "Matches are scored across YouTube Music and YouTube fallback, converted locally via FFmpeg, tagged with ID3 metadata, and deduplicated against existing files on disk.";
+        footerModeText.textContent = "LOCALHOST · FFmpeg + yt-dlp + ytmusicapi";
+      }
+    }
+
     function populateSettingsForm(cfg) {
       document.getElementById("cfg-output-dir").value = cfg.output_dir || "downloads";
       document.getElementById("cfg-bitrate").value = cfg.audio_bitrate || "192";
@@ -1494,8 +1574,10 @@
 
       specBitrate.textContent = `MP3 · ${cfg.audio_bitrate || "192"} kbps`;
       specWorkers.textContent = `${cfg.max_workers || 3} parallel`;
-      specOutput.textContent = cfg.output_dir || "downloads";
-      specCookies.textContent = cfg.cookies_from_browser || "None";
+      if (!cfg.hosted_mode) {
+        specOutput.textContent = cfg.output_dir || "downloads";
+        specCookies.textContent = cfg.cookies_from_browser || "None";
+      }
     }
 
     document.getElementById("cfg-workers").addEventListener("input", updateWorkersHint);
@@ -1503,14 +1585,18 @@
     async function loadConfig() {
       const res = await fetch("/api/config");
       const cfg = await res.json();
+      currentConfig = cfg;
 
       healthBadges.innerHTML = "";
       addBadge(cfg.dependencies.ffmpeg ? "FFmpeg: OK" : "FFmpeg: Missing", !!cfg.dependencies.ffmpeg);
       addBadge(cfg.dependencies.js_runtime ? "JS Runtime: OK" : "JS Runtime: Missing", !!cfg.dependencies.js_runtime);
       addBadge(cfg.audio_bitrate + " kbps", true);
 
-      renderPrereqBanner(cfg.dependencies);
+      if (!cfg.hosted_mode) {
+        renderPrereqBanner(cfg.dependencies);
+      }
       populateSettingsForm(cfg);
+      applyHostedModeUI(cfg);
     }
 
     document.getElementById("toggle-settings-btn").addEventListener("click", () => {
@@ -1572,10 +1658,13 @@
       const hasAny = jobControllers.size > 0;
       jobsSection.classList.toggle("hidden", !hasAny);
       let runningCount = 0;
+      let queuedCount = 0;
       let hasFinished = false;
       for (const ctrl of jobControllers.values()) {
         if (ctrl.status === "running") {
           runningCount += 1;
+        } else if (ctrl.status === "queued") {
+          queuedCount += 1;
         } else {
           hasFinished = true;
         }
@@ -1584,7 +1673,12 @@
       document.body.classList.toggle("has-running-jobs", runningCount > 0);
       if (runningCount > 0) {
         railDeckStatus.textContent = `DECK ACTIVE · ${runningCount} PRESSING`;
-        railQueueSub.textContent = `${runningCount} active transfer${runningCount === 1 ? "" : "s"} in queue`;
+        railQueueSub.textContent = queuedCount > 0
+          ? `${runningCount} pressing, ${queuedCount} queued`
+          : `${runningCount} active transfer${runningCount === 1 ? "" : "s"} in queue`;
+      } else if (queuedCount > 0) {
+        railDeckStatus.textContent = "DECK QUEUED";
+        railQueueSub.textContent = `${queuedCount} job${queuedCount === 1 ? "" : "s"} waiting for a slot`;
       } else if (hasAny) {
         railDeckStatus.textContent = "DECK STANDBY";
         railQueueSub.textContent = `${jobControllers.size} catalog record${jobControllers.size === 1 ? "" : "s"} below`;
@@ -1604,10 +1698,12 @@
       }
     }
 
-    function setCardStatus(ctrl, status) {
+    function setCardStatus(ctrl, status, queuePosition = null) {
       ctrl.status = status;
       ctrl.cardEl.classList.toggle("running", status === "running");
+      ctrl.cardEl.classList.toggle("queued", status === "queued");
       const labels = {
+        queued: queuePosition ? `Queued #${queuePosition}` : "Queued",
         running: "Running",
         completed: "Completed",
         cancelled: "Cancelled",
@@ -1615,8 +1711,9 @@
       };
       ctrl.statusPill.className = "status-pill " + status;
       ctrl.statusPill.textContent = labels[status] || status;
-      ctrl.cancelBtn.classList.toggle("hidden", status !== "running");
-      ctrl.dismissBtn.classList.toggle("hidden", status === "running");
+      const active = status === "running" || status === "queued";
+      ctrl.cancelBtn.classList.toggle("hidden", !active);
+      ctrl.dismissBtn.classList.toggle("hidden", active);
     }
 
     function trackJob(job, { prepend = true, collapseIfDone = false } = {}) {
@@ -1656,10 +1753,14 @@
       const jobStats = cardEl.querySelector(".job-stats");
       const jobLog = cardEl.querySelector(".log");
 
-      titleEl.textContent = job.playlist_name;
-      jobStats.textContent = `0 / ${job.total} tracks processed`;
+      titleEl.textContent = job.audio_bitrate
+        ? `${job.playlist_name} (${job.audio_bitrate} kbps)`
+        : job.playlist_name;
+      jobStats.textContent = job.status === "queued"
+        ? `Waiting in queue${job.queue_position ? ` (position #${job.queue_position})` : ""} — ${job.total} tracks`
+        : `0 / ${job.total} tracks processed`;
 
-      const startCollapsed = collapseIfDone && job.status !== "running";
+      const startCollapsed = collapseIfDone && job.status !== "running" && job.status !== "queued";
       if (startCollapsed) {
         jobLog.classList.add("hidden");
         toggleLogBtn.textContent = "Show Log";
@@ -1680,7 +1781,7 @@
         jobLog,
         eventSource: null,
       };
-      setCardStatus(ctrl, ctrl.status);
+      setCardStatus(ctrl, ctrl.status, job.queue_position);
 
       openFolderBtn.addEventListener("click", async () => {
         const res = await fetch(`/api/jobs/${jobId}/open-folder`, { method: "POST" });
@@ -1726,7 +1827,17 @@
       ctrl.eventSource = es;
       es.onmessage = (e) => {
         const ev = JSON.parse(e.data);
-        if (ev.type === "track_done") {
+        if (ev.type === "job_queued") {
+          setCardStatus(ctrl, "queued", ev.queue_position);
+          jobStats.textContent = `Waiting in queue (position #${ev.queue_position}) — ${job.total} tracks`;
+          updateJobsChrome();
+        } else if (ev.type === "job_started") {
+          setCardStatus(ctrl, "running");
+          if (completed === 0) {
+            jobStats.textContent = `0 / ${ev.total || job.total} tracks processed`;
+          }
+          updateJobsChrome();
+        } else if (ev.type === "track_done") {
           completed += 1;
           const pct = ev.total ? Math.round((completed / ev.total) * 100) : 100;
           progressBar.style.width = `${pct}%`;
@@ -1753,15 +1864,20 @@
             if (ev.skipped_existing) parts.push(`${ev.skipped_existing} already in folder`);
             skipDetail = parts.length ? ` (${parts.join(", ")})` : " (already downloaded)";
           }
+          const ttlNote = currentConfig && currentConfig.hosted_mode
+            ? ` · Files expire in ${currentConfig.job_ttl_minutes || 45}m.`
+            : "";
           if (ev.cancelled) {
             setCardStatus(ctrl, "cancelled");
-            jobStats.textContent = `Cancelled: ${ev.downloaded} downloaded, ${ev.skipped} skipped${skipDetail}, ${ev.failed} stopped.`;
+            jobStats.textContent = `Cancelled: ${ev.downloaded} downloaded, ${ev.skipped} skipped${skipDetail}, ${ev.failed} stopped.${ttlNote}`;
           } else {
             setCardStatus(ctrl, "completed");
-            jobStats.textContent = `Done: ${ev.downloaded} downloaded, ${ev.skipped} skipped${skipDetail}, ${ev.failed} failed.`;
+            jobStats.textContent = `Done: ${ev.downloaded} downloaded, ${ev.skipped} skipped${skipDetail}, ${ev.failed} failed.${ttlNote}`;
           }
           if (ev.downloaded > 0 || ev.skipped > 0) {
-            openFolderBtn.classList.remove("hidden");
+            if (!currentConfig || !currentConfig.hosted_mode) {
+              openFolderBtn.classList.remove("hidden");
+            }
             if (ctrl.isSingle) {
               zipBtn.href = `/api/jobs/${jobId}/file`;
               zipBtn.textContent = "Download";
@@ -1787,7 +1903,7 @@
       const res = await fetch("/api/jobs/clear-finished", { method: "POST" });
       if (!res.ok) return;
       for (const [jid, ctrl] of Array.from(jobControllers.entries())) {
-        if (ctrl.status !== "running") {
+        if (ctrl.status !== "running" && ctrl.status !== "queued") {
           if (ctrl.eventSource) ctrl.eventSource.close();
           ctrl.cardEl.remove();
           jobControllers.delete(jid);
@@ -1815,6 +1931,9 @@
       fd.append("file", importFileInput.files[0]);
       const name = document.getElementById("import-name").value.trim();
       if (name) fd.append("playlist_name", name);
+      if (currentConfig && currentConfig.hosted_mode) {
+        fd.append("audio_bitrate", document.getElementById("import-bitrate").value);
+      }
       const res = await fetch("/api/jobs/import", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
@@ -1832,6 +1951,9 @@
         album: document.getElementById("song-album").value.trim() || null,
         output_folder: document.getElementById("song-folder").value.trim() || null,
       };
+      if (currentConfig && currentConfig.hosted_mode) {
+        payload.audio_bitrate = document.getElementById("song-bitrate").value;
+      }
       const res = await fetch("/api/jobs/song", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -334,6 +334,141 @@ class TestWebApp(unittest.TestCase):
             unquote(file_res.headers.get("content-disposition", "")),
         )
 
+    def test_hosted_mode_sessions_fifo_queue_limits_and_cleanup(self) -> None:
+        import threading
+
+        gate = threading.Event()
+        seen_bitrates: list[str] = []
+
+        class GatedYDL:
+            def __init__(self, opts: dict) -> None:
+                self.opts = opts
+
+            def __enter__(self) -> GatedYDL:
+                return self
+
+            def __exit__(self, *args) -> None:
+                return None
+
+            def download(self, urls: list[str]) -> None:
+                gate.wait(timeout=3.0)
+                stem = Path(self.opts["outtmpl"].replace(".%(ext)s", ""))
+                stem.with_suffix(".mp3").write_bytes(b"ID3_HOSTED_MP3")
+
+        def hosted_pipeline_factory(cfg: Settings, max_results: int) -> PlaylistPipeline:
+            seen_bitrates.append(cfg.audio_bitrate)
+            resolver = YouTubeResolver(
+                ytmusic_client=MagicMock(search=MagicMock(return_value=[])),
+                ytdlp_search_fn=lambda q, l: [MatchCandidate("vid123", q, "", 200.0, "ytdlp")],
+            )
+            downloader = AudioDownloader(
+                audio_bitrate=cfg.audio_bitrate,
+                ytdlp_factory=GatedYDL,
+                tag_fn=lambda p, t: None,
+            )
+            return PlaylistPipeline(
+                resolver=resolver,
+                downloader=downloader,
+                max_workers=1,
+                max_results=max_results,
+                request_jitter_sec=0.0,
+            )
+
+        hosted_settings = Settings(
+            output_dir=self.tmp_path / "hosted_downloads",
+            cache_db_path=self.tmp_path / "hosted_cache.sqlite3",
+            request_jitter_sec=0.0,
+            env_file=self.env_file,
+            hosted_mode=True,
+            max_concurrent_jobs=2,
+            max_active_jobs_per_session=1,
+            max_tracks_per_job=3,
+            job_ttl_minutes=45,
+            session_secret="test-secret",
+        )
+        app = create_app(settings=hosted_settings, pipeline_factory=hosted_pipeline_factory)
+        c1 = TestClient(app)
+        c2 = TestClient(app)
+        c3 = TestClient(app)
+
+        # Settings & open-folder are locked in hosted mode
+        self.assertTrue(c1.get("/api/config").json()["hosted_mode"])
+        self.assertEqual(c1.post("/api/settings", json={"audio_bitrate": "320"}).status_code, 403)
+
+        # Track limit (>3) is rejected
+        too_big_csv = (
+            "Track Name,Artist Name(s)\n"
+            "S1,A1\nS2,A2\nS3,A3\nS4,A4\n"
+        )
+        over = c1.post(
+            "/api/jobs/import",
+            files={"file": ("big.csv", too_big_csv.encode("utf-8"), "text/csv")},
+        )
+        self.assertEqual(over.status_code, 400)
+
+        # Visitor 1 starts job1 (slot 1/2) with custom 320 kbps
+        r1 = c1.post(
+            "/api/jobs/song",
+            json={"title": "Song One", "artist": "Artist One", "audio_bitrate": "320"},
+        )
+        self.assertEqual(r1.status_code, 200)
+        j1 = r1.json()
+        self.assertEqual(j1["status"], "running")
+        self.assertEqual(j1["audio_bitrate"], "320")
+
+        # Visitor 1 cannot hog a second active slot while job1 is running
+        dup_session = c1.post(
+            "/api/jobs/song",
+            json={"title": "Song Extra", "artist": "Artist Extra"},
+        )
+        self.assertEqual(dup_session.status_code, 429)
+
+        # Visitor 2 fills slot 2/2 and cannot see Visitor 1's job
+        r2 = c2.post(
+            "/api/jobs/song",
+            json={"title": "Song Two", "artist": "Artist Two", "audio_bitrate": "128"},
+        )
+        self.assertEqual(r2.status_code, 200)
+        j2 = r2.json()
+        self.assertEqual(j2["status"], "running")
+        self.assertEqual([j["job_id"] for j in c2.get("/api/jobs").json()["jobs"]], [j2["job_id"]])
+        self.assertEqual(c2.get(f"/api/jobs/{j1['job_id']}").status_code, 404)
+
+        # Visitor 3 is placed in FIFO queue (position #1)
+        r3 = c3.post(
+            "/api/jobs/song",
+            json={"title": "Song Three", "artist": "Artist Three"},
+        )
+        self.assertEqual(r3.status_code, 200)
+        j3 = r3.json()
+        self.assertEqual(j3["status"], "queued")
+        self.assertEqual(j3["queue_position"], 1)
+
+        # Release gate so j1 & j2 finish and j3 automatically dispatches & finishes
+        gate.set()
+        for client, jid in ((c1, j1["job_id"]), (c2, j2["job_id"]), (c3, j3["job_id"])):
+            for _ in range(60):
+                if client.get(f"/api/jobs/{jid}").json()["status"] == "completed":
+                    break
+                time.sleep(0.05)
+
+        self.assertEqual(c1.get(f"/api/jobs/{j1['job_id']}").json()["status"], "completed")
+        self.assertEqual(c3.get(f"/api/jobs/{j3['job_id']}").json()["status"], "completed")
+        self.assertIn("320", seen_bitrates)
+        self.assertIn("128", seen_bitrates)
+        self.assertEqual(c1.post(f"/api/jobs/{j1['job_id']}/open-folder").status_code, 403)
+
+        # Downloading ZIP works and dismissing cleans up the isolated job folder
+        zip_res = c1.get(f"/api/jobs/{j1['job_id']}/zip")
+        self.assertEqual(zip_res.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(zip_res.content)) as zf:
+            self.assertEqual(zf.namelist(), ["Artist One - Song One.mp3"])
+
+        job1_dir = hosted_settings.output_dir / "jobs" / j1["job_id"]
+        self.assertTrue(job1_dir.exists())
+        self.assertEqual(c1.delete(f"/api/jobs/{j1['job_id']}").status_code, 200)
+        self.assertFalse(job1_dir.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -138,15 +138,29 @@ spotify-to-mp3 serve
 python main.py import my_playlist.csv --output downloads
 ```
 
-### Self-Hosted via Docker Compose
-Bundles Python 3.11, FFmpeg, and Deno with zero local tool installs:
-```bash
-docker compose up --build
-```
-Then open `http://127.0.0.1:8000`. Downloaded MP3s are saved to `./downloads`.
+### Self-Hosted Online Service (Docker Compose + Oracle Cloud Free Tier)
 
-## Note on Public Hosting
-This project targets **local / self-hosted execution** rather than a public multi-user web service, since cloud/datacenter IPs are heavily rate-limited by YouTube's bot defenses.
+`docker-compose.yml` packages the web app (`HOSTED_MODE=true`), FFmpeg, Deno, a **Caddy** reverse proxy (ports `80`/`443` with unbuffered SSE streaming), and a **`bgutil-ytdlp-pot-provider`** PO-token sidecar (ARM64 + AMD64 compatible) for YouTube datacenter bot mitigation.
+
+In `HOSTED_MODE=true`:
+- Each visitor gets an anonymous `HttpOnly` session cookie and isolated temporary job folder (users only see and download their own jobs).
+- Server-wide **Settings** and **Open Downloads Folder** are disabled; visitors choose per-download bitrate (`128`–`320` kbps) right on each form.
+- Up to **2 jobs** run concurrently (`1,000` tracks max per CSV, `1` active/queued job per visitor), extra jobs queue in FIFO order, ZIP archives stream from disk rather than RAM, and job files auto-delete after **45 minutes** (`JOB_TTL_MINUTES`).
+
+#### Quick Deploy (Oracle Cloud Always Free ARM VM / Any Linux VPS)
+1. Provision an **Ubuntu ARM (`VM.Standard.A1.Flex`, Always Free)** or x64 Docker host and open inbound TCP ports **80** and **443** in your Oracle VCN Security List and VM firewall (`ufw allow 80,443/tcp`).
+2. Clone the repository and (optionally) create `.env` from `.env.example` to set a persistent `SESSION_SECRET` and any YouTube fallbacks:
+   ```bash
+   cp .env.example .env
+   ```
+3. **HTTP on raw public IP vs. Auto-HTTPS Domain:**
+   - Leave `APP_SITE_ADDRESS` unset in `.env` to test immediately over `http://<YOUR_SERVER_IP>` (`:80`).
+   - Point a domain (e.g., DuckDNS or a custom subdomain) to your server IP and set `APP_SITE_ADDRESS="music.yourdomain.com"` in `.env` so Caddy automatically provisions and renews Let's Encrypt HTTPS.
+4. Build and start the stack:
+   ```bash
+   docker compose up -d --build
+   ```
+5. **If YouTube flags your server IP:** Keep `POT_PROVIDER_URL=http://bgutil-provider:4416` active, keep `MAX_WORKERS=1` or `2`, and optionally mount a Netscape-format YouTube `cookies.txt` into `./data/cookies.txt` (`COOKIES_FILE=/data/cookies.txt`) or configure round-robin outbound proxies via `YTDLP_PROXY` / `YTDLP_PROXY_LIST`.
 
 ## Tests
 ```bash
