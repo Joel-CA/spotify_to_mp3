@@ -5,12 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "spotify-to-mp3"
 version = "2.0.0"
-description = "Download Spotify playlists as tagged MP3 files via YouTube Music / yt-dlp, with a local-first web UI."
+description = "Download Spotify playlists as tagged MP3 files via Exportify CSV/JSON import and YouTube Music / yt-dlp, with a local-first web UI."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
-    "spotipy>=2.26.0",
     "yt-dlp[default]>=2025.11.12",
     "ytmusicapi>=1.10.0",
     "python-dotenv>=1.0.1",

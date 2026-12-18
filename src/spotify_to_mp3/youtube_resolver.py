@@ -14,7 +14,7 @@ from .models import MatchCandidate, Track
 
 logger = logging.getLogger(__name__)
 
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 
 def _tokenize(text: str) -> set[str]:
@@ -56,6 +56,8 @@ def score_candidate(
     title_overlap = (
         len(track_title_tokens & cand_title_tokens) / max(len(track_title_tokens), 1)
     )
+    if track_title_tokens and title_overlap == 0.0:
+        return None
 
     track_artist_tokens = _tokenize(" ".join(track.artists))
     cand_artist_tokens = _tokenize(f"{candidate.artist} {candidate.title}")
@@ -184,7 +186,10 @@ class YouTubeResolver:
             cand.score = score
             scored.append(cand)
 
-        if not scored and raw_candidates and raw_candidates[0].source == "ytmusic":
+        best_ytm_score = max((c.score for c in scored), default=0.0)
+        if (not scored or best_ytm_score < 0.75) and (
+            not raw_candidates or raw_candidates[0].source == "ytmusic"
+        ):
             for cand in self._search_ytdlp(query, max_results):
                 if cand.video_id in seen_ids:
                     continue

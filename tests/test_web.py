@@ -1,4 +1,4 @@
-"""Integration tests for the FastAPI local web UI (visual settings, OAuth PKCE, CSV import, SSE stream, ZIP download)."""
+"""Integration tests for the FastAPI local web UI (visual settings, Exportify import, SSE stream, ZIP download)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ if str(SRC_DIR) not in sys.path:
 
 from spotify_to_mp3.config import Settings  # noqa: E402
 from spotify_to_mp3.downloader import AudioDownloader  # noqa: E402
-from spotify_to_mp3.models import MatchCandidate, PlaylistSummary  # noqa: E402
+from spotify_to_mp3.models import MatchCandidate  # noqa: E402
 from spotify_to_mp3.pipeline import PlaylistPipeline  # noqa: E402
 from spotify_to_mp3.web.app import create_app  # noqa: E402
 from spotify_to_mp3.youtube_resolver import YouTubeResolver  # noqa: E402
@@ -32,9 +32,6 @@ class TestWebApp(unittest.TestCase):
         self.tmp_path = Path(self._tmp.name)
         self.env_file = self.tmp_path / ".env"
         self.settings = Settings(
-            spotify_client_id="test_client_id",
-            spotify_client_secret="test_client_secret",
-            spotify_redirect_uri="http://127.0.0.1:8000/auth/callback",
             output_dir=self.tmp_path / "downloads",
             cache_db_path=self.tmp_path / "cache.sqlite3",
             request_jitter_sec=0.0,
@@ -72,17 +69,10 @@ class TestWebApp(unittest.TestCase):
                 request_jitter_sec=0.0,
             )
 
-        fake_spotify = MagicMock()
-        fake_spotify.get_current_user_playlists.return_value = [
-            PlaylistSummary(id="1" * 22, name="Road Trip", track_count=12, owner="Alice", public=False)
-        ]
-
         self.opened_folders: list[Path] = []
         self.app = create_app(
             settings=self.settings,
             pipeline_factory=pipeline_factory,
-            spotify_client_factory=lambda cfg, tok: fake_spotify,
-            token_exchanger=lambda **kwargs: {"access_token": "tok_123", "refresh_token": "ref_123"},
             folder_opener=self.opened_folders.append,
         )
         self.client = TestClient(self.app)
@@ -94,12 +84,15 @@ class TestWebApp(unittest.TestCase):
         res = self.client.get("/")
         self.assertEqual(res.status_code, 200)
         self.assertIn("https://exportify.net/", res.text)
-        self.assertIn("https://developer.spotify.com/dashboard", res.text)
-        self.assertIn("Settings &amp; Credentials", res.text)
+        self.assertNotIn("https://developer.spotify.com/dashboard", res.text)
+        self.assertIn(">Settings<", res.text)
         self.assertIn('id="tab-exportify"', res.text)
-        self.assertIn('id="tab-spotify"', res.text)
+        self.assertIn("Spotify Playlist Download", res.text)
+        self.assertIn('id="tab-single"', res.text)
         self.assertIn('id="panel-exportify"', res.text)
-        self.assertIn('id="panel-spotify"', res.text)
+        self.assertIn('id="panel-single"', res.text)
+        self.assertIn('id="import-form"', res.text)
+        self.assertIn('id="single-song-form"', res.text)
         self.assertIn('id="jobs-section"', res.text)
         self.assertIn('id="jobs-list"', res.text)
         self.assertIn('id="clear-finished-btn"', res.text)
@@ -107,26 +100,17 @@ class TestWebApp(unittest.TestCase):
         self.assertIn("Download as ZIP", res.text)
         self.assertIn("SKIPPED - DUPLICATE", res.text)
         self.assertIn("SKIPPED - ALREADY EXISTS", res.text)
-
-        # PKCE Login appears inside the Spotify tab before Direct Spotify Song or Playlist Link
-        panel_spotify_idx = res.text.index('id="panel-spotify"')
-        pkce_idx = res.text.index("Browse Your Spotify Library (PKCE Login)")
-        direct_idx = res.text.index("Direct Spotify Song or Playlist Link")
-        self.assertGreater(pkce_idx, panel_spotify_idx)
-        self.assertLess(pkce_idx, direct_idx)
+        self.assertIn('id="workers-hint"', res.text)
+        self.assertIn("Values above 3", res.text)
 
         cfg = self.client.get("/api/config").json()
-        self.assertTrue(cfg["spotify_configured"])
-        self.assertTrue(cfg["has_spotify_client_secret"])
-        self.assertNotIn("spotify_client_secret", cfg)
-        self.assertFalse(cfg["authenticated"])
+        self.assertEqual(cfg["audio_bitrate"], "192")
+        self.assertNotIn("spotify_configured", cfg)
 
-    def test_visual_settings_update_persists_to_env_without_leaking_secret(self) -> None:
+    def test_visual_settings_update_persists_to_env(self) -> None:
         res = self.client.post(
             "/api/settings",
             json={
-                "spotify_client_id": "new_client_id_123",
-                "spotify_client_secret": "super_secret_xyz",
                 "audio_bitrate": "320",
                 "max_workers": 4,
                 "cookies_from_browser": "chrome",
@@ -135,42 +119,13 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         body = res.json()
         self.assertTrue(body["saved"])
-        self.assertEqual(body["config"]["spotify_client_id"], "new_client_id_123")
         self.assertEqual(body["config"]["audio_bitrate"], "320")
         self.assertEqual(body["config"]["max_workers"], 4)
         self.assertEqual(body["config"]["cookies_from_browser"], "chrome")
-        self.assertTrue(body["config"]["has_spotify_client_secret"])
-        self.assertNotIn("spotify_client_secret", body["config"])
 
         env_text = self.env_file.read_text(encoding="utf-8")
-        self.assertIn("new_client_id_123", env_text)
-        self.assertIn("super_secret_xyz", env_text)
         self.assertIn("320", env_text)
-
-        # Rejects deprecated localhost redirect URIs
-        bad = self.client.post(
-            "/api/settings",
-            json={"spotify_redirect_uri": "http://localhost:8000/auth/callback"},
-        )
-        self.assertEqual(bad.status_code, 400)
-
-    def test_pkce_oauth_flow_and_playlists(self) -> None:
-        login_res = self.client.get("/auth/login", follow_redirects=False)
-        self.assertEqual(login_res.status_code, 302)
-        loc = login_res.headers["location"]
-        self.assertIn("code_challenge_method=S256", loc)
-        state = loc.split("state=")[1].split("&")[0]
-
-        cb_res = self.client.get(
-            f"/auth/callback?code=auth_code_1&state={state}", follow_redirects=False
-        )
-        self.assertEqual(cb_res.status_code, 302)
-
-        pl_res = self.client.get("/api/playlists")
-        self.assertEqual(pl_res.status_code, 200)
-        playlists = pl_res.json()["playlists"]
-        self.assertEqual(len(playlists), 1)
-        self.assertEqual(playlists[0]["name"], "Road Trip")
+        self.assertIn("chrome", env_text)
 
     def test_csv_import_job_sse_and_zip(self) -> None:
         csv_content = (
@@ -289,13 +244,10 @@ class TestWebApp(unittest.TestCase):
         self.assertEqual(cleared["cleared"], 1)
         self.assertEqual(client.get("/api/jobs").json()["jobs"], [])
 
-    def test_individual_spotify_song_downloads_concurrently_into_singles(self) -> None:
+    def test_single_song_concurrent_downloads_and_duplicate_guard(self) -> None:
         import threading
-        from spotify_to_mp3.models import Track
 
         gate = threading.Event()
-        t1 = "1" * 22
-        t2 = "2" * 22
 
         class GatedYDL:
             def __init__(self, opts: dict) -> None:
@@ -326,32 +278,38 @@ class TestWebApp(unittest.TestCase):
                 request_jitter_sec=0.0,
             )
 
-        fake_spotify = MagicMock()
-        fake_spotify.get_track.side_effect = [
-            ("Artist One - Song One", [Track(spotify_id=t1, title="Song One", artists=["Artist One"])]),
-            ("Artist One - Song One", [Track(spotify_id=t1, title="Song One", artists=["Artist One"])]),
-            ("Artist Two - Song Two", [Track(spotify_id=t2, title="Song Two", artists=["Artist Two"])]),
-        ]
-
-        app = create_app(
-            settings=self.settings,
-            pipeline_factory=gated_pipeline_factory,
-            spotify_client_factory=lambda cfg, tok: fake_spotify,
-        )
+        app = create_app(settings=self.settings, pipeline_factory=gated_pipeline_factory)
         client = TestClient(app)
 
-        r1 = client.post("/api/jobs/spotify", json={"playlist_ref": f"https://open.spotify.com/track/{t1}"})
+        # Rejects raw Spotify track links cleanly
+        bad = client.post(
+            "/api/jobs/song",
+            json={"title": "https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b"},
+        )
+        self.assertEqual(bad.status_code, 400)
+
+        r1 = client.post(
+            "/api/jobs/song",
+            json={"title": "Blinding Lights", "artist": "The Weeknd"},
+        )
         self.assertEqual(r1.status_code, 200)
         job1 = r1.json()
-        self.assertEqual(job1["playlist_name"], "Artist One - Song One")
+        self.assertEqual(job1["playlist_name"], "The Weeknd - Blinding Lights")
         self.assertEqual(job1["output_folder"], "Singles")
+        self.assertTrue(job1["is_single"])
 
-        # Same track cannot be launched twice concurrently
-        dup = client.post("/api/jobs/spotify", json={"playlist_ref": f"spotify:track:{t1}"})
+        # Duplicate concurrent request for the same song is rejected
+        dup = client.post(
+            "/api/jobs/song",
+            json={"title": "Blinding Lights", "artist": "The Weeknd"},
+        )
         self.assertEqual(dup.status_code, 409)
 
-        # Different single song CAN run concurrently into Singles/
-        r2 = client.post("/api/jobs/spotify", json={"playlist_ref": f"https://open.spotify.com/track/{t2}"})
+        # Different song runs concurrently into Singles/
+        r2 = client.post(
+            "/api/jobs/song",
+            json={"title": "Instant Crush", "artist": "Daft Punk"},
+        )
         self.assertEqual(r2.status_code, 200)
         job2 = r2.json()
         self.assertEqual(job2["output_folder"], "Singles")
@@ -363,12 +321,18 @@ class TestWebApp(unittest.TestCase):
                     break
                 time.sleep(0.05)
 
-        self.assertTrue((self.settings.output_dir / "Singles" / "Artist One - Song One.mp3").exists())
-        self.assertTrue((self.settings.output_dir / "Singles" / "Artist Two - Song Two.mp3").exists())
+        self.assertTrue((self.settings.output_dir / "Singles" / "The Weeknd - Blinding Lights.mp3").exists())
+        self.assertTrue((self.settings.output_dir / "Singles" / "Daft Punk - Instant Crush.mp3").exists())
 
-        zip_res = client.get(f"/api/jobs/{job1['job_id']}/zip")
-        self.assertEqual(zip_res.status_code, 200)
-        self.assertIn("Artist One - Song One.zip", zip_res.headers.get("content-disposition", ""))
+        from urllib.parse import unquote
+
+        file_res = client.get(f"/api/jobs/{job1['job_id']}/file")
+        self.assertEqual(file_res.status_code, 200)
+        self.assertEqual(file_res.content, b"ID3_FAKE_MP3")
+        self.assertIn(
+            "The Weeknd - Blinding Lights.mp3",
+            unquote(file_res.headers.get("content-disposition", "")),
+        )
 
 
 if __name__ == "__main__":

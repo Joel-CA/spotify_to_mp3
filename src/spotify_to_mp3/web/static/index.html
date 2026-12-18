@@ -190,6 +190,7 @@
       margin-top: 12px;
     }
     .helper { font-size: 0.78rem; color: var(--muted); margin: -8px 0 12px; }
+    .helper.warn { color: #fec84b; }
     .playlists-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -310,7 +311,7 @@
       </div>
       <div class="badges">
         <div class="badges" id="health-badges"></div>
-        <button id="toggle-settings-btn" class="secondary small" type="button">Settings &amp; Credentials</button>
+        <button id="toggle-settings-btn" class="secondary small" type="button">Settings</button>
       </div>
     </header>
 
@@ -325,34 +326,18 @@
       </div>
     </div>
 
-    <!-- Visual Settings & Credentials Panel -->
+    <!-- Visual Settings Panel -->
     <div id="settings-panel" class="card hidden" style="margin-bottom: 16px;">
       <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-        <h2>Settings &amp; Spotify Credentials</h2>
+        <h2>Settings</h2>
         <button id="close-settings-btn" class="secondary small" type="button">Close</button>
       </div>
       <p>
         Everything saved here is written directly to your local <code>.env</code> file and applied immediately—no text editor needed.
-        To get Spotify credentials, open the
-        <a class="inline-link" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Spotify Developer Dashboard ↗</a>,
-        create an app, and add this Redirect URI:
       </p>
-      <div class="cmd-row" style="margin-bottom: 14px;">
-        <span id="redirect-uri-display">http://127.0.0.1:8000/auth/callback</span>
-        <button id="copy-redirect-btn" class="secondary small" type="button">Copy URI</button>
-      </div>
 
       <form id="settings-form">
         <div class="settings-grid">
-          <div>
-            <label for="cfg-client-id">Spotify Client ID (optional)</label>
-            <input id="cfg-client-id" type="text" placeholder="Paste Client ID from Spotify Dashboard" />
-          </div>
-          <div>
-            <label for="cfg-client-secret">Spotify Client Secret (optional)</label>
-            <input id="cfg-client-secret" type="password" placeholder="Paste Client Secret (leave blank to keep saved)" />
-            <div id="secret-hint" class="helper"></div>
-          </div>
           <div>
             <label for="cfg-output-dir">Download Folder</label>
             <input id="cfg-output-dir" type="text" placeholder="downloads" />
@@ -369,6 +354,7 @@
           <div>
             <label for="cfg-workers">Concurrent Downloads</label>
             <input id="cfg-workers" type="number" min="1" max="6" value="3" />
+            <div id="workers-hint" class="helper">Recommended: 1–3. Values above 3 increase the risk of YouTube flagging your IP.</div>
           </div>
           <div>
             <label for="cfg-cookies">Browser Cookies (optional, for YouTube bot checks)</label>
@@ -389,8 +375,8 @@
       </form>
     </div>
 
-    <!-- Mode Tabs (Exportify vs. Spotify API) -->
-    <div class="tabs" role="tablist" aria-label="Playlist source">
+    <!-- Mode Tabs: Exportify Playlist Import vs. Single Song Search -->
+    <div class="tabs" role="tablist" aria-label="Download mode">
       <button
         id="tab-exportify"
         class="tab-btn active"
@@ -399,24 +385,24 @@
         aria-selected="true"
         aria-controls="panel-exportify"
       >
-        Exportify CSV / JSON Import <span class="pill">Easiest · No API Setup</span>
+        Spotify Playlist Download <span class="pill">Exportify</span>
       </button>
       <button
-        id="tab-spotify"
+        id="tab-single"
         class="tab-btn"
         type="button"
         role="tab"
         aria-selected="false"
-        aria-controls="panel-spotify"
+        aria-controls="panel-single"
       >
-        Spotify Login &amp; Direct Link <span class="pill muted">Spotify API</span>
+        Single Song Download <span class="pill muted">Direct Search</span>
       </button>
     </div>
 
     <!-- Tab 1: Exportify CSV / JSON Import -->
     <div id="panel-exportify" class="tab-panel" role="tabpanel" aria-labelledby="tab-exportify" style="margin-bottom: 16px;">
       <div class="card highlight">
-        <h2>Exportify CSV / JSON Import <span class="pill">Easiest · No API Setup</span></h2>
+        <h2>Exportify CSV / JSON Import <span class="pill">No API Setup</span></h2>
         <p>Works with any free or Premium Spotify account—no Spotify Developer App required.</p>
         <ol class="steps">
           <li>
@@ -442,37 +428,22 @@
       </div>
     </div>
 
-    <!-- Tab 2: Spotify Account Browser (PKCE Login) & Direct Playlist Link -->
-    <div id="panel-spotify" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-spotify">
-      <!-- 1. Spotify Account Browser (PKCE Login) -->
-      <div class="card" style="margin-bottom: 16px;">
-        <div class="row" style="justify-content: space-between;">
-          <div>
-            <h2>Browse Your Spotify Library (PKCE Login)</h2>
-            <p id="auth-status" style="margin-bottom: 0;">Checking configuration…</p>
-          </div>
+    <!-- Tab 2: Single Song Download -->
+    <div id="panel-single" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-single" style="margin-bottom: 16px;">
+      <div class="card">
+        <h2>Single Song Download <span class="pill">Direct Search</span></h2>
+        <p>Search YouTube Music / YouTube directly by song title and artist—no Spotify export or API key needed.</p>
+        <form id="single-song-form">
+          <label for="song-title">Song Title</label>
+          <input id="song-title" type="text" placeholder="e.g. Blinding Lights" required />
+          <label for="song-artist">Artist(s) (recommended)</label>
+          <input id="song-artist" type="text" placeholder="e.g. The Weeknd (separate multiple with commas)" />
+          <label for="song-album">Album (optional, for ID3 tag)</label>
+          <input id="song-album" type="text" placeholder="Optional" />
+          <label for="song-folder">Output folder name (optional)</label>
+          <input id="song-folder" type="text" placeholder="Defaults to Singles" />
           <div class="row">
-            <a id="login-btn" class="btn hidden" href="/auth/login">Log in with Spotify</a>
-            <button id="configure-spotify-btn" class="secondary hidden" type="button">Configure Spotify Credentials</button>
-            <button id="liked-btn" class="secondary hidden" type="button">Download Liked Songs</button>
-            <button id="logout-btn" class="secondary hidden" type="button">Log out</button>
-          </div>
-        </div>
-        <div id="playlists-grid" class="playlists-grid hidden"></div>
-      </div>
-
-      <!-- 2. Direct Spotify Song or Playlist Link -->
-      <div class="card" style="margin-bottom: 16px;">
-        <h2>Direct Spotify Song or Playlist Link</h2>
-        <p>Paste any Spotify song or playlist URL, URI, or ID (requires Spotify credentials in Settings; log in above for private playlists).</p>
-        <form id="spotify-form">
-          <label for="playlist-ref">Song or Playlist URL / ID</label>
-          <input id="playlist-ref" type="text" placeholder="https://open.spotify.com/track/... or /playlist/..." required />
-          <label for="playlist-name">Output folder name (optional)</label>
-          <input id="playlist-name" type="text" placeholder="Defaults to playlist name (or Singles for songs)" />
-          <div class="row">
-            <button id="spotify-submit-btn" type="submit">Download</button>
-            <button id="open-creds-btn" class="secondary hidden" type="button">Add Spotify Credentials</button>
+            <button type="submit">Download Song</button>
           </div>
         </form>
       </div>
@@ -495,13 +466,6 @@
     const prereqCmds = document.getElementById("prereq-cmds");
     const settingsPanel = document.getElementById("settings-panel");
     const settingsToast = document.getElementById("settings-toast");
-    const authStatus = document.getElementById("auth-status");
-    const loginBtn = document.getElementById("login-btn");
-    const configureSpotifyBtn = document.getElementById("configure-spotify-btn");
-    const openCredsBtn = document.getElementById("open-creds-btn");
-    const logoutBtn = document.getElementById("logout-btn");
-    const likedBtn = document.getElementById("liked-btn");
-    const playlistsGrid = document.getElementById("playlists-grid");
     const jobsSection = document.getElementById("jobs-section");
     const jobsList = document.getElementById("jobs-list");
     const clearFinishedBtn = document.getElementById("clear-finished-btn");
@@ -510,21 +474,21 @@
     const dropzoneTitle = document.getElementById("dropzone-title");
     const importFileInput = document.getElementById("import-file");
     const tabExportify = document.getElementById("tab-exportify");
-    const tabSpotify = document.getElementById("tab-spotify");
+    const tabSingle = document.getElementById("tab-single");
     const panelExportify = document.getElementById("panel-exportify");
-    const panelSpotify = document.getElementById("panel-spotify");
+    const panelSingle = document.getElementById("panel-single");
 
     const jobControllers = new Map();
 
     function setActiveTab(tabName, persist = true) {
-      const isSpotify = tabName === "spotify";
-      tabExportify.classList.toggle("active", !isSpotify);
-      tabExportify.setAttribute("aria-selected", String(!isSpotify));
-      panelExportify.classList.toggle("hidden", isSpotify);
+      const isSingle = tabName === "single";
+      tabExportify.classList.toggle("active", !isSingle);
+      tabExportify.setAttribute("aria-selected", String(!isSingle));
+      panelExportify.classList.toggle("hidden", isSingle);
 
-      tabSpotify.classList.toggle("active", isSpotify);
-      tabSpotify.setAttribute("aria-selected", String(isSpotify));
-      panelSpotify.classList.toggle("hidden", !isSpotify);
+      tabSingle.classList.toggle("active", isSingle);
+      tabSingle.setAttribute("aria-selected", String(isSingle));
+      panelSingle.classList.toggle("hidden", !isSingle);
 
       if (persist) {
         try {
@@ -534,7 +498,14 @@
     }
 
     tabExportify.addEventListener("click", () => setActiveTab("exportify", true));
-    tabSpotify.addEventListener("click", () => setActiveTab("spotify", true));
+    tabSingle.addEventListener("click", () => setActiveTab("single", true));
+
+    try {
+      const savedTab = sessionStorage.getItem("activeSourceTab");
+      if (savedTab === "single" || savedTab === "exportify") {
+        setActiveTab(savedTab, false);
+      }
+    } catch (_) {}
 
     function addBadge(label, ok) {
       const span = document.createElement("span");
@@ -585,18 +556,27 @@
       }
     }
 
+    function updateWorkersHint() {
+      const val = parseInt(document.getElementById("cfg-workers").value, 10) || 3;
+      const hint = document.getElementById("workers-hint");
+      if (val > 3) {
+        hint.classList.add("warn");
+        hint.textContent = "Warning: Values above 3 send burstier requests and increase the risk of YouTube flagging your IP with bot-check rate limits.";
+      } else {
+        hint.classList.remove("warn");
+        hint.textContent = "Recommended: 1–3. Values above 3 increase the risk of YouTube flagging your IP.";
+      }
+    }
+
     function populateSettingsForm(cfg) {
-      document.getElementById("cfg-client-id").value = cfg.spotify_client_id || "";
-      document.getElementById("cfg-client-secret").value = "";
-      document.getElementById("secret-hint").textContent = cfg.has_spotify_client_secret
-        ? "A Client Secret is already saved in .env. Leave blank to keep it."
-        : "Not set yet. Required for Spotify login and playlist links.";
       document.getElementById("cfg-output-dir").value = cfg.output_dir || "downloads";
       document.getElementById("cfg-bitrate").value = cfg.audio_bitrate || "192";
       document.getElementById("cfg-workers").value = cfg.max_workers || 3;
       document.getElementById("cfg-cookies").value = cfg.cookies_from_browser || "";
-      document.getElementById("redirect-uri-display").textContent = cfg.redirect_uri;
+      updateWorkersHint();
     }
+
+    document.getElementById("cfg-workers").addEventListener("input", updateWorkersHint);
 
     async function loadConfig() {
       const res = await fetch("/api/config");
@@ -609,43 +589,6 @@
 
       renderPrereqBanner(cfg.dependencies);
       populateSettingsForm(cfg);
-
-      loginBtn.classList.add("hidden");
-      configureSpotifyBtn.classList.add("hidden");
-      openCredsBtn.classList.add("hidden");
-      logoutBtn.classList.add("hidden");
-      likedBtn.classList.add("hidden");
-
-      if (!cfg.spotify_configured) {
-        authStatus.textContent = "Optional: Add Spotify Developer credentials in Settings to browse playlists directly—or switch to the Exportify CSV / JSON Import tab for zero setup.";
-        configureSpotifyBtn.classList.remove("hidden");
-        openCredsBtn.classList.remove("hidden");
-      } else if (cfg.authenticated) {
-        authStatus.textContent = "Signed in with Spotify. Click any playlist below to sync, or paste a playlist link.";
-        logoutBtn.classList.remove("hidden");
-        likedBtn.classList.remove("hidden");
-        await loadPlaylists();
-      } else {
-        authStatus.textContent = "Spotify credentials saved! Log in to browse your private & public playlists.";
-        loginBtn.classList.remove("hidden");
-      }
-
-      let savedTab = null;
-      try {
-        savedTab = sessionStorage.getItem("activeSourceTab");
-      } catch (_) {}
-      if (savedTab === "spotify" || savedTab === "exportify") {
-        setActiveTab(savedTab, false);
-      } else if (cfg.authenticated) {
-        setActiveTab("spotify", false);
-      } else {
-        setActiveTab("exportify", false);
-      }
-    }
-
-    function openSettings() {
-      settingsPanel.classList.remove("hidden");
-      settingsPanel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     document.getElementById("toggle-settings-btn").addEventListener("click", () => {
@@ -654,24 +597,13 @@
     document.getElementById("close-settings-btn").addEventListener("click", () => {
       settingsPanel.classList.add("hidden");
     });
-    configureSpotifyBtn.addEventListener("click", openSettings);
-    openCredsBtn.addEventListener("click", openSettings);
     document.getElementById("recheck-btn").addEventListener("click", loadConfig);
-
-    document.getElementById("copy-redirect-btn").addEventListener("click", async (e) => {
-      const text = document.getElementById("redirect-uri-display").textContent;
-      await navigator.clipboard.writeText(text);
-      e.target.textContent = "Copied!";
-      setTimeout(() => { e.target.textContent = "Copy URI"; }, 1500);
-    });
 
     document.getElementById("settings-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       settingsToast.textContent = "Saving…";
       settingsToast.classList.remove("err");
       const payload = {
-        spotify_client_id: document.getElementById("cfg-client-id").value,
-        spotify_client_secret: document.getElementById("cfg-client-secret").value,
         output_dir: document.getElementById("cfg-output-dir").value,
         audio_bitrate: document.getElementById("cfg-bitrate").value,
         max_workers: parseInt(document.getElementById("cfg-workers").value, 10) || 3,
@@ -714,53 +646,6 @@
       }
     });
 
-    async function loadPlaylists() {
-      const res = await fetch("/api/playlists");
-      if (!res.ok) return;
-      const data = await res.json();
-      playlistsGrid.innerHTML = "";
-      playlistsGrid.classList.remove("hidden");
-      for (const pl of data.playlists) {
-        const div = document.createElement("div");
-        div.className = "pl-item";
-        div.innerHTML = `
-          <div>
-            <div class="pl-title"></div>
-            <div class="pl-meta"></div>
-          </div>
-          <button type="button">Download</button>
-        `;
-        div.querySelector(".pl-title").textContent = pl.name;
-        div.querySelector(".pl-meta").textContent = `${pl.track_count} tracks${pl.owner ? " · " + pl.owner : ""}`;
-        const btn = div.querySelector("button");
-        btn.dataset.playlistId = pl.id;
-        btn.addEventListener("click", () => startSpotifyJob(pl.id, pl.name));
-        playlistsGrid.appendChild(div);
-      }
-      syncPlaylistButtons();
-    }
-
-    function syncPlaylistButtons() {
-      const runningRefs = new Set();
-      for (const ctrl of jobControllers.values()) {
-        if (ctrl.status === "running" && ctrl.playlistRef) {
-          runningRefs.add(ctrl.playlistRef);
-        }
-      }
-      if (runningRefs.has("liked")) {
-        likedBtn.disabled = true;
-        likedBtn.textContent = "Downloading Liked Songs…";
-      } else {
-        likedBtn.disabled = false;
-        likedBtn.textContent = "Download Liked Songs";
-      }
-      for (const btn of playlistsGrid.querySelectorAll("button[data-playlist-id]")) {
-        const isRunning = runningRefs.has(btn.dataset.playlistId);
-        btn.disabled = isRunning;
-        btn.textContent = isRunning ? "Downloading…" : "Download";
-      }
-    }
-
     function updateJobsChrome() {
       const hasAny = jobControllers.size > 0;
       jobsSection.classList.toggle("hidden", !hasAny);
@@ -772,7 +657,6 @@
         }
       }
       clearFinishedBtn.classList.toggle("hidden", !hasFinished);
-      syncPlaylistButtons();
     }
 
     function appendLogRow(logEl, text, cssClass = "") {
@@ -848,7 +732,7 @@
 
       const ctrl = {
         jobId,
-        playlistRef: job.playlist_ref || null,
+        isSingle: Boolean(job.is_single),
         status: job.status || "running",
         cardEl,
         statusPill,
@@ -943,7 +827,13 @@
           }
           if (ev.downloaded > 0 || ev.skipped > 0) {
             openFolderBtn.classList.remove("hidden");
-            zipBtn.href = `/api/jobs/${jobId}/zip`;
+            if (ctrl.isSingle) {
+              zipBtn.href = `/api/jobs/${jobId}/file`;
+              zipBtn.textContent = "Download";
+            } else {
+              zipBtn.href = `/api/jobs/${jobId}/zip`;
+              zipBtn.textContent = "Download as ZIP";
+            }
             zipBtn.classList.remove("hidden");
           }
           es.close();
@@ -980,27 +870,6 @@
       }
     }
 
-    async function startSpotifyJob(playlistRef, playlistName = null) {
-      const res = await fetch("/api/jobs/spotify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playlist_ref: playlistRef, playlist_name: playlistName || null })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.detail || "Failed to start job.");
-        return;
-      }
-      trackJob(data, { prepend: true });
-    }
-
-    document.getElementById("spotify-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const ref = document.getElementById("playlist-ref").value.trim();
-      const name = document.getElementById("playlist-name").value.trim();
-      await startSpotifyJob(ref, name || null);
-    });
-
     document.getElementById("import-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!importFileInput.files.length) {
@@ -1020,10 +889,25 @@
       trackJob(data, { prepend: true });
     });
 
-    likedBtn.addEventListener("click", () => startSpotifyJob("liked", "Liked Songs"));
-    logoutBtn.addEventListener("click", async () => {
-      await fetch("/auth/logout", { method: "POST" });
-      window.location.reload();
+    document.getElementById("single-song-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        title: document.getElementById("song-title").value.trim(),
+        artist: document.getElementById("song-artist").value.trim() || null,
+        album: document.getElementById("song-album").value.trim() || null,
+        output_folder: document.getElementById("song-folder").value.trim() || null,
+      };
+      const res = await fetch("/api/jobs/song", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Failed to start song download.");
+        return;
+      }
+      trackJob(data, { prepend: true });
     });
 
     loadConfig().then(loadJobs);

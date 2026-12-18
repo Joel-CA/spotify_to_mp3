@@ -1,4 +1,4 @@
-"""Unit tests for core spotify_to_mp3 modules (Spotify client, importer, resolver, cache, downloader, pipeline, CLI)."""
+"""Unit tests for core spotify_to_mp3 modules (importer, resolver, cache, downloader, pipeline, CLI)."""
 
 from __future__ import annotations
 
@@ -20,141 +20,11 @@ from spotify_to_mp3.downloader import AudioDownloader, build_track_filename, san
 from spotify_to_mp3.importer import parse_csv_tracks, parse_json_tracks  # noqa: E402
 from spotify_to_mp3.models import DownloadStatus, MatchCandidate, Track  # noqa: E402
 from spotify_to_mp3.pipeline import PlaylistPipeline  # noqa: E402
-from spotify_to_mp3.spotify_client import (  # noqa: E402
-    SpotifyClient,
-    build_pkce_auth_url,
-    generate_pkce_pair,
-    parse_playlist_id,
-    parse_spotify_ref,
-    parse_spotify_track_item,
-    parse_track_id,
-)
 from spotify_to_mp3.youtube_resolver import (  # noqa: E402
     YouTubeResolver,
     parse_duration_string,
     score_candidate,
 )
-
-
-class TestSpotifyClient(unittest.TestCase):
-    def test_parse_playlist_id_variants(self) -> None:
-        pid = "3HvgaZeBWbr7UjFeicPFRI"
-        self.assertEqual(parse_playlist_id(pid), pid)
-        self.assertEqual(parse_playlist_id(f"spotify:playlist:{pid}"), pid)
-        self.assertEqual(
-            parse_playlist_id(f"https://open.spotify.com/playlist/{pid}?si=abc123"), pid
-        )
-        self.assertEqual(
-            parse_playlist_id(f"https://open.spotify.com/intl-es/playlist/{pid}"), pid
-        )
-        with self.assertRaises(ValueError):
-            parse_playlist_id("not-a-valid-id")
-
-    def test_parse_track_id_and_ref_variants(self) -> None:
-        tid = "0VjIjW4GlUZAMYd2vXMi3b"
-        self.assertEqual(parse_track_id(tid), tid)
-        self.assertEqual(parse_track_id(f"spotify:track:{tid}"), tid)
-        self.assertEqual(parse_track_id(f"https://open.spotify.com/track/{tid}?si=xyz"), tid)
-        self.assertEqual(parse_track_id(f"https://open.spotify.com/intl-fr/track/{tid}"), tid)
-
-        self.assertEqual(parse_spotify_ref(f"https://open.spotify.com/track/{tid}"), ("track", tid))
-        self.assertEqual(parse_spotify_ref(f"spotify:track:{tid}"), ("track", tid))
-        pid = "3HvgaZeBWbr7UjFeicPFRI"
-        self.assertEqual(parse_spotify_ref(f"https://open.spotify.com/playlist/{pid}"), ("playlist", pid))
-        self.assertEqual(parse_spotify_ref(pid), ("playlist", pid))
-
-        fake_sp = MagicMock()
-        fake_sp.track.return_value = {
-            "id": tid,
-            "type": "track",
-            "name": "Blinding Lights",
-            "artists": [{"name": "The Weeknd"}],
-            "album": {"name": "After Hours", "release_date": "2020-03-20", "images": []},
-            "duration_ms": 200040,
-            "track_number": 9,
-        }
-        client = SpotifyClient(settings=Settings(), _sp=fake_sp)
-        display_name, tracks = client.get_track(f"https://open.spotify.com/track/{tid}")
-        self.assertEqual(display_name, "The Weeknd - Blinding Lights")
-        self.assertEqual(len(tracks), 1)
-        self.assertEqual(tracks[0].spotify_id, tid)
-        fake_sp.track.assert_called_once_with(tid)
-
-    def test_parse_spotify_track_item_skips_null_local_and_episodes(self) -> None:
-        self.assertIsNone(parse_spotify_track_item({"track": None}))
-        self.assertIsNone(parse_spotify_track_item({"track": {"name": "Local", "is_local": True}}))
-        self.assertIsNone(
-            parse_spotify_track_item({"track": {"name": "Podcast Ep", "type": "episode"}})
-        )
-
-        # Supports Feb 2026 'item' key as well as legacy 'track' key
-        track = parse_spotify_track_item(
-            {
-                "item": {
-                    "id": "1234567890123456789012",
-                    "type": "track",
-                    "name": "Take Back the Night",
-                    "artists": [{"name": "CaptainSparklez"}, {"name": "TryHardNinja"}],
-                    "album": {
-                        "name": "Minecraft Anthems",
-                        "release_date": "2013-08-31",
-                        "images": [{"url": "https://img.example/cover.jpg"}],
-                    },
-                    "duration_ms": 240000,
-                    "track_number": 2,
-                }
-            }
-        )
-        self.assertIsNotNone(track)
-        assert track is not None
-        self.assertEqual(track.title, "Take Back the Night")
-        self.assertEqual(track.artists, ["CaptainSparklez", "TryHardNinja"])
-        self.assertEqual(track.release_year, "2013")
-        self.assertEqual(track.cover_url, "https://img.example/cover.jpg")
-
-    def test_spotify_client_pagination(self) -> None:
-        fake_sp = MagicMock()
-        fake_sp.playlist.return_value = {
-            "id": "3HvgaZeBWbr7UjFeicPFRI",
-            "name": "Garmin Run",
-            "tracks": {"total": 2},
-            "owner": {"display_name": "Joel"},
-            "images": [],
-            "public": True,
-        }
-        page1 = {
-            "items": [
-                {"track": {"id": "a" * 22, "type": "track", "name": "Song 1", "artists": [{"name": "Artist 1"}]}},
-                {"track": None},
-            ],
-            "next": "page2",
-        }
-        page2 = {
-            "items": [
-                {"track": {"id": "b" * 22, "type": "track", "name": "Song 2", "artists": [{"name": "Artist 2"}]}},
-            ],
-            "next": None,
-        }
-        fake_sp.playlist_items.return_value = page1
-        fake_sp.next.return_value = page2
-
-        client = SpotifyClient(settings=Settings(), _sp=fake_sp)
-        name, tracks = client.get_playlist_tracks("3HvgaZeBWbr7UjFeicPFRI")
-        self.assertEqual(name, "Garmin Run")
-        self.assertEqual([t.title for t in tracks], ["Song 1", "Song 2"])
-
-    def test_pkce_helpers(self) -> None:
-        verifier, challenge = generate_pkce_pair()
-        self.assertGreaterEqual(len(verifier), 43)
-        self.assertNotIn("=", challenge)
-        url = build_pkce_auth_url(
-            client_id="cid123",
-            redirect_uri="http://127.0.0.1:8000/auth/callback",
-            code_challenge=challenge,
-            state="xyz",
-        )
-        self.assertIn("code_challenge_method=S256", url)
-        self.assertIn("127.0.0.1", url)
 
 
 class TestImporter(unittest.TestCase):
@@ -209,6 +79,31 @@ class TestYouTubeResolver(unittest.TestCase):
         matches = resolver.resolve(track, max_results=3)
         self.assertEqual(len(matches), 1)
         self.assertEqual(matches[0].video_id, "vid_ok")
+
+    def test_resolver_rejects_zero_title_overlap_and_falls_back_to_ytdlp(self) -> None:
+        fake_ytm = MagicMock()
+        fake_ytm.search.return_value = [
+            {
+                "videoId": "vid_wrong_song",
+                "title": "Hunger Games",
+                "artists": [{"name": "Bajan Canadian"}],
+                "duration": "3:16",
+            }
+        ]
+
+        def fake_ytdlp_search(query: str, limit: int) -> list[MatchCandidate]:
+            return [
+                MatchCandidate("vid_endstone", "♪ Endstone", "Bajan Canadian", 554.0, "ytdlp"),
+            ]
+
+        resolver = YouTubeResolver(
+            ytmusic_client=fake_ytm,
+            ytdlp_search_fn=fake_ytdlp_search,
+        )
+        track = Track(title="Endstone", artists=["Bajan Canadian"])
+        matches = resolver.resolve(track, max_results=3)
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0].video_id, "vid_endstone")
 
 
 class TestDownloaderCacheAndPipeline(unittest.TestCase):
@@ -355,11 +250,9 @@ class TestDownloaderCacheAndPipeline(unittest.TestCase):
 
     def test_cli_max_results_is_int(self) -> None:
         parser = build_parser()
-        args = parser.parse_args(["download", "3HvgaZeBWbr7UjFeicPFRI", "--max_results", "5"])
+        args = parser.parse_args(["import", "my_playlist.csv", "--max_results", "5"])
         self.assertIsInstance(args.max_results, int)
         self.assertEqual(args.max_results, 5)
-        track_args = parser.parse_args(["download", "0VjIjW4GlUZAMYd2vXMi3b", "--track"])
-        self.assertTrue(track_args.track)
 
 
 if __name__ == "__main__":

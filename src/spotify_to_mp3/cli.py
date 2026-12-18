@@ -1,4 +1,4 @@
-"""Modern CLI for spotify-to-mp3 (download, import, and local web server)."""
+"""Modern CLI for spotify-to-mp3 (Exportify CSV/JSON import and local web server)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from .downloader import AudioDownloader
 from .importer import load_tracks_from_file
 from .models import DownloadSummary, Track
 from .pipeline import PlaylistPipeline
-from .spotify_client import SpotifyClient, parse_spotify_ref, parse_track_id
 from .youtube_resolver import YouTubeResolver
 
 console = Console()
@@ -115,7 +114,7 @@ def _print_summary(summary: DownloadSummary) -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="spotify-to-mp3",
-        description="Download Spotify playlists as ID3-tagged MP3 files via YouTube Music / yt-dlp.",
+        description="Download Spotify playlists as ID3-tagged MP3 files via Exportify CSV/JSON import and YouTube Music / yt-dlp.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -125,7 +124,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--playlist_name",
             dest="playlist_name",
             default=None,
-            help="Override output folder name (defaults to Spotify playlist name or filename).",
+            help="Override output folder name (defaults to imported filename).",
         )
         sub.add_argument(
             "--output",
@@ -170,19 +169,6 @@ def build_parser() -> argparse.ArgumentParser:
             help="Bypass the SQLite track match cache.",
         )
 
-    dl = subparsers.add_parser(
-        "download", help="Download a Spotify song or playlist by URL, URI, or ID."
-    )
-    dl.add_argument(
-        "playlist_id", type=str, help="Spotify track or playlist URL, URI, or 22-char ID."
-    )
-    dl.add_argument(
-        "--track",
-        action="store_true",
-        help="Treat a bare 22-char ID as a single track instead of a playlist.",
-    )
-    _add_common_download_flags(dl)
-
     imp = subparsers.add_parser(
         "import",
         help="Download tracks from an Exportify CSV or JSON file (no Spotify API required).",
@@ -192,7 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     srv = subparsers.add_parser(
         "serve",
-        help="Launch the local-first web UI (with Spotify PKCE login & CSV/JSON import).",
+        help="Launch the local-first web UI for Exportify CSV/JSON playlist downloads.",
     )
     srv.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
     srv.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")
@@ -230,21 +216,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     bitrate = args.bitrate or settings.audio_bitrate
     cookies = args.cookies_from_browser or settings.cookies_from_browser
 
-    if args.command == "download":
-        client = SpotifyClient(settings=settings)
-        ref_kind, ref_id = parse_spotify_ref(args.playlist_id)
-        if getattr(args, "track", False):
-            ref_kind = "track"
-            ref_id = parse_track_id(args.playlist_id)
-        if ref_kind == "track":
-            playlist_name, tracks = client.get_track(ref_id)
-            effective_name = args.playlist_name or playlist_name
-            output_subdir = args.playlist_name or "Singles"
-        else:
-            playlist_name, tracks = client.get_playlist_tracks(args.playlist_id)
-            effective_name = args.playlist_name or playlist_name
-            output_subdir = effective_name
-    elif args.command == "import":
+    if args.command == "import":
         playlist_name, tracks = load_tracks_from_file(args.file_path)
         effective_name = args.playlist_name or playlist_name
         output_subdir = effective_name

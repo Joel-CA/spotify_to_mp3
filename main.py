@@ -1,8 +1,4 @@
-"""Backward-compatible root entrypoint.
-
-Preserves `python3 main.py <playlist_id> [--playlist_name ...] [--max_results ...]`
-while delegating to the modernized `spotify_to_mp3` package.
-"""
+"""Root entrypoint delegating to the `spotify_to_mp3` CLI (`import` or `serve`)."""
 
 from __future__ import annotations
 
@@ -19,9 +15,9 @@ from spotify_to_mp3.cli import main as cli_main  # noqa: E402
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    known_subcommands = {"download", "import", "serve", "-h", "--help"}
+    known_subcommands = {"import", "serve", "-h", "--help"}
     if args and args[0] not in known_subcommands:
-        args = ["download", *args]
+        args = ["import", *args]
     return cli_main(args)
 
 

@@ -38,7 +38,7 @@ def _parse_int(value: str | int | None) -> int | None:
         return None
 
 
-def _split_artists(raw: str | Iterable[str] | None) -> list[str]:
+def split_artists(raw: str | Iterable[str] | None) -> list[str]:
     if raw is None:
         return []
     if isinstance(raw, str):
@@ -69,7 +69,7 @@ def parse_csv_tracks(content: str) -> list[Track]:
         if not title:
             continue
 
-        artists = _split_artists(artist_raw) or ["Unknown Artist"]
+        artists = split_artists(artist_raw) or ["Unknown Artist"]
         uri_or_id = _first_present(row, ("track uri", "spotify_id", "id", "track id"))
         album = _first_present(row, ("album name", "album")) or None
         duration_ms = _parse_int(
@@ -114,7 +114,7 @@ def parse_json_tracks(content: str) -> list[Track]:
         title = str(item.get("title") or item.get("name") or "").strip()
         if not title:
             continue
-        artists = _split_artists(item.get("artists") or item.get("artist")) or ["Unknown Artist"]
+        artists = split_artists(item.get("artists") or item.get("artist")) or ["Unknown Artist"]
         tracks.append(
             Track(
                 title=title,
